@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Critical Care Academy: CT KUB Obstructive Uropathy Simulation</title>
+<style>
+:root{--navy:#0b2545;--teal:#0e7c86;--lt:#e6f4f5;--bg:#f4f7fa;--red:#b3261e;--grn:#1b7f3b;--amb:#8a5a00}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:#16212e;line-height:1.5}
+header{background:var(--navy);color:#fff;padding:16px 20px;border-bottom:4px solid var(--teal)}
+header h1{margin:0;font-size:1.35rem}
+header p{margin:4px 0 0;color:#cfe6ea;font-size:.9rem}
+main{max-width:920px;margin:0 auto;padding:16px}
+.card{background:#fff;border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+h2{color:var(--navy);margin-top:0;font-size:1.15rem}
+h3{color:var(--teal);margin:.2rem 0 .5rem;font-size:1rem}
+button{font:inherit;cursor:pointer;border-radius:8px;border:2px solid var(--teal);background:#fff;color:var(--navy);padding:10px 14px;text-align:left;width:100%;margin:5px 0}
+button:hover,button:focus{background:var(--lt);outline:3px solid #9bd3d8}
+button.pri{background:var(--teal);color:#fff;text-align:center;width:auto;font-weight:600}
+button:disabled{opacity:.6;cursor:default}
+.bar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;background:var(--navy);color:#fff;border-radius:10px;padding:10px 16px;margin-bottom:14px}
+.vit{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}
+.v{background:var(--lt);border-radius:8px;padding:6px 10px;border-left:4px solid var(--teal)}
+.v b{display:block;font-size:1.15rem;color:var(--navy)}
+.v small{color:#37505a}
+.v.bad{border-color:var(--red);background:#fdecea}.v.bad b{color:var(--red)}
+.row{display:flex;gap:14px;flex-wrap:wrap}.row>*{flex:1 1 280px}
+.fb{border-radius:8px;padding:10px 12px;margin-top:10px}
+.fb.ok{background:#e5f5ea;border-left:5px solid var(--grn)}
+.fb.no{background:#fdecea;border-left:5px solid var(--red)}
+.fb.part{background:#fff4de;border-left:5px solid var(--amb)}
+.tp{font-style:italic;color:#27424d;margin-top:6px}
+svg{width:100%;height:auto;background:#101820;border-radius:8px}
+ul{padding-left:20px}
+footer{text-align:center;padding:16px;font-size:.85rem;color:#fff;background:var(--navy);margin-top:20px}
+.prog{height:6px;background:#cfd9e2;border-radius:3px;margin-bottom:12px}.prog i{display:block;height:100%;background:var(--teal);border-radius:3px}
+</style>
+</head>
+<body>
+<header><h1>Critical Care Academy: CT KUB Simulation</h1><p>Obstructive uropathy and renal emergencies | DM Critical Care</p></header>
+<main id="app"></main>
+<footer>Educational use only, not a substitute for clinical judgement.</footer>
+<script>
+const $=s=>document.querySelector(s);
+// img: CT schematic params: stone (bool), hydro (0-3), stranding, gas, abscess, size
+const cases=[
+{t:"Case 1: Septic obstructed kidney",intro:"42-year-old woman, 3 days of left loin pain and rigors. Now confused.",steps:[
+{vit:{HR:[118],BP:["88/50",1],Temp:["39.4 °C",1],RR:[24,1],SpO2:["96%"],Lactate:["3.8",1]},img:null,
+q:"First priorities in the next 15 minutes?",o:[
+["Sepsis bundle: cultures, broad-spectrum IV antibiotics within 1 hour, 30 mL/kg crystalloid for hypoperfusion, then urgent imaging",2,"Correct. SSC: antibiotics within 1 h for shock/probable sepsis, balanced crystalloid 30 mL/kg for hypotension or lactate ≥4 (suggested), and early source identification.","Source control is time-critical; do not delay antibiotics for imaging."],
+["Send her to CT first, then start treatment",0,"Delay in antibiotics and resuscitation increases mortality in septic shock.","Resuscitate and image in parallel."],
+["Give oral analgesia and discharge with urology follow-up",0,"Unsafe: fever, hypotension and flank pain suggest obstructive pyelonephritis.","Infected obstructed system is a urological emergency."]]},
+{vit:{HR:[110],BP:["96/54",1],Temp:["38.9 °C",1],RR:[22],SpO2:["97%"],Lactate:["3.1",1]},img:{stone:1,hydro:2,strand:1},
+q:"Non-contrast CT KUB: 7 mm proximal left ureteric stone, moderate hydronephrosis, perinephric stranding. Best definitive management?",o:[
+["Urgent decompression: percutaneous nephrostomy or retrograde ureteric stent; defer definitive stone treatment",2,"Correct. Infected obstructed system needs urgent drainage (either route is acceptable per local expertise, e.g. IR nephrostomy if unstable). Continue antibiotics.","Drain first, treat the stone once sepsis resolves."],
+["Medical expulsive therapy with tamsulosin and observe",0,"MET is inappropriate with sepsis and obstruction.","MET is only for uncomplicated, small distal stones."],
+["Immediate ureteroscopic stone fragmentation",1,"Primary definitive treatment in active sepsis risks bacteraemia and worsening shock.","Decompress first, delay stone clearance."]]},
+{vit:{HR:[104],BP:["MAP 58",1],Temp:["38.6 °C",1],RR:[22],SpO2:["97%"],Lactate:["2.9",1]},img:null,
+q:"After fluids she remains hypotensive (MAP 58). Next step?",o:[
+["Start noradrenaline targeting MAP ≥65, arrange drainage, and consider ICU admission",2,"Correct. SSC recommends noradrenaline first-line, MAP target 65 mmHg, peripheral start acceptable while central access is arranged.","Vasopressors should not delay source control."],
+["Give a further 3 L fluid without reassessment",0,"Excess fluid risks overload; use dynamic reassessment of fluid responsiveness.","Guide fluids by dynamic measures and capillary refill."],
+["Start dopamine as first-line",0,"Dopamine is not first-line (more arrhythmias).","Noradrenaline is first choice."]]}]},
+{t:"Case 2: Post-renal AKI with hyperkalaemia",intro:"68-year-old man, prostatic symptoms, anuric for 12 hours, lower abdominal distension. Creatinine 480 µmol/L, K⁺ 6.9 mmol/L.",steps:[
+{vit:{HR:[56,1],BP:["150/90"],Temp:["36.8 °C"],RR:[18],"K⁺":["6.9",1],Creat:["480",1]},img:null,ecg:1,
+q:"ECG shows peaked T waves and widened QRS. First action?",o:[
+["IV calcium (e.g. 10 mL 10% calcium gluconate over 2-5 min, repeat if ECG changes persist), plus insulin-dextrose and salbutamol",2,"Correct. Membrane stabilisation first, then shift: 10 units soluble insulin with 25 g glucose, nebulised salbutamol 10-20 mg. Monitor glucose.","Treat ECG changes immediately; also remove the cause."],
+["Wait for repeat potassium",0,"ECG changes with K⁺ 6.9 need immediate treatment.","Do not delay."],
+["Give insulin-dextrose only",1,"Shifts K⁺ but does not stabilise the myocardium.","Calcium comes first."]]},
+{vit:{HR:[62],BP:["148/88"],Temp:["36.8 °C"],RR:[18],"K⁺":["6.1",1],Creat:["480",1]},img:{hydro:3,bladder:1},
+q:"Bedside ultrasound/CT KUB: distended bladder (1.2 L) with bilateral hydronephrosis. Next?",o:[
+["Urethral catheter to relieve obstruction; if difficult, urology for suprapubic catheter",2,"Correct. Bladder outflow obstruction is the cause. Catheterise.","Relieve obstruction early; renal recovery depends on duration."],
+["Give furosemide 80 mg and wait",0,"Diuretics do not treat obstruction.","Fix the mechanical cause."],
+["Start dialysis immediately",1,"Not first step; reserve RRT for refractory hyperkalaemia, acidosis, overload or uraemia after decompression.","Decompress first, reassess."]]},
+{vit:{HR:[64],BP:["140/84"],Temp:["36.8 °C"],RR:[18],"Urine":["300 mL/h"],"K⁺":["4.9"]},img:null,
+q:"After catheterisation, urine output is 300 mL/h. What monitoring is needed?",o:[
+["Watch for post-obstructive diuresis: hourly output, U&E/Mg/phosphate, replace fluids guided by volume status",2,"Correct. Post-obstructive diuresis can cause hypovolaemia and electrolyte loss.","Replace guided by losses and clinical status, avoid over-replacement."],
+["Stop monitoring, as the problem is solved",0,"Risk of dehydration and electrolyte derangement.","Observe closely."],
+["Clamp the catheter periodically",0,"Not indicated and harmful.","Keep free drainage."]]}]},
+{t:"Case 3: Renal colic with solitary kidney",intro:"55-year-old man with one kidney, severe right loin pain, vomiting, afebrile. Creatinine rising.",steps:[
+{vit:{HR:[100],BP:["140/85"],Temp:["37.0 °C"],RR:[18],SpO2:["98%"],Creat:["260 (baseline 110)",1]},img:null,
+q:"Initial analgesia and imaging?",o:[
+["NSAID is relatively contraindicated with AKI: use IV paracetamol and opioid titration, and non-contrast CT KUB urgently",2,"Correct. Low-dose non-contrast CT is first-line for suspected stones; avoid NSAIDs in AKI/solitary kidney.","Choose analgesia that spares the kidney."],
+["IV diclofenac then wait",0,"NSAIDs may worsen AKI.","Avoid in AKI."],
+["Contrast CT angiography first",1,"Non-contrast CT KUB is sufficient and avoids contrast.","Right test, minimal harm."]]},
+{vit:{HR:[96],BP:["138/84"],Temp:["37.1 °C"],RR:[18],SpO2:["98%"],Creat:["310",1]},img:{stone:1,hydro:2},
+q:"CT shows a 6 mm obstructing stone in the right ureter with hydronephrosis. Plan?",o:[
+["Urgent urology: decompression (stent or nephrostomy) as obstruction of a solitary kidney with AKI is an emergency",2,"Correct. Solitary kidney with obstruction and AKI requires urgent decompression regardless of infection.","Protect nephrons by timely drainage."],
+["Discharge on tamsulosin",0,"Unsafe with AKI and solitary kidney.","Observation only suits uncomplicated cases."],
+["Wait 48 h for spontaneous passage",0,"Risks irreversible renal loss.","Time matters."]]}]}
+];
+let c=0,s=0,score=0,max=0,locked=false,log=[];
+function ct(im){if(!im)return"";const h=im.hydro||0;
+return `<svg viewBox="0 0 300 200" role="img" aria-label="Schematic axial CT"><ellipse cx="150" cy="100" rx="130" ry="85" fill="#2a3440" stroke="#778"/><circle cx="150" cy="95" r="14" fill="#cfd6dc"/>
+<ellipse cx="85" cy="105" rx="${22+h*4}" ry="${28+h*4}" fill="#6b7886"/>${h?`<ellipse cx="85" cy="105" rx="${8+h*5}" ry="${12+h*6}" fill="#0c1218"/>`:""}
+<ellipse cx="215" cy="105" rx="22" ry="28" fill="#6b7886"/>${im.strand?'<ellipse cx="85" cy="105" rx="42" ry="48" fill="none" stroke="#9aa" stroke-dasharray="3 3"/>':""}
+${im.stone?'<circle cx="95" cy="140" r="4" fill="#fff"/>':""}${im.bladder?'<ellipse cx="150" cy="150" rx="55" ry="30" fill="#0c1218" stroke="#aab"/>':""}
+<text x="8" y="16" fill="#9bd3d8" font-size="11">Schematic axial CT, not diagnostic</text></svg>`}
+function ecg(){return `<svg viewBox="0 0 300 100"><polyline fill="none" stroke="#5fe08a" stroke-width="2" points="0,60 20,60 30,58 40,15 50,60 70,60 80,40 90,10 100,40 110,60 140,60 150,58 160,15 170,60 190,60 200,40 210,10 220,40 230,60 300,60"/><text x="8" y="14" fill="#9bd3d8" font-size="10">Schematic: broad QRS, peaked T</text></svg>`}
+function bar(){return `<div class="bar"><span>Score: <b>${score}</b> / ${max}</span><span>${cases[c].t}</span><span>Step ${s+1}/${cases[c].steps.length}</span></div>`}
+function intro(){$("#app").innerHTML=`<div class="card"><h2>Learning objectives</h2><ul><li>Recognise the infected obstructed kidney and decompress urgently.</li><li>Interpret CT KUB: stones, hydronephrosis, stranding.</li><li>Manage post-renal AKI and hyperkalaemia.</li><li>Choose safe analgesia and drainage in a solitary kidney.</li></ul><button class="pri" onclick="show()">Start simulation</button></div>`}
+function show(){const cs=cases[c],st=cs.steps[s];locked=false;
+const v=Object.entries(st.vit).map(([k,a])=>`<div class="v ${a[1]?"bad":""}"><small>${k}</small><b>${a[0]}</b></div>`).join("");
+$("#app").innerHTML=bar()+`<div class="prog"><i style="width:${(c/cases.length)*100}%"></i></div><div class="card"><h2>${cs.t}</h2>${s==0?`<p>${cs.intro}</p>`:""}<div class="vit">${v}</div>
+<div class="row"><div>${st.img?ct(st.img):""}${st.ecg?ecg():""}</div></div>
+<h3>${st.q}</h3><div id="opts">${st.o.map((o,i)=>`<button onclick="pick(${i})">${o[0]}</button>`).join("")}</div><div id="fb"></div></div>`}
+function pick(i){if(locked)return;locked=true;const st=cases[c].steps[s],o=st.o[i];score+=o[1];max+=2;
+document.querySelectorAll("#opts button").forEach(b=>b.disabled=true);
+const cl=o[1]==2?"ok":o[1]==1?"part":"no";const last=c==cases.length-1&&s==cases[c].steps.length-1;
+log.push(o[1]);
+$("#fb").innerHTML=`<div class="fb ${cl}"><b>${o[1]==2?"Best choice":o[1]==1?"Partially correct":"Incorrect"} (+${o[1]})</b><p>${o[2]}</p><div class="tp">Teaching point: ${o[3]}</div></div><button class="pri" onclick="next()">${last?"See debrief":"Continue"}</button>`;
+$("#fb").scrollIntoView({behavior:"smooth"})}
+function next(){const cs=cases[c];if(s<cs.steps.length-1)s++;else if(c<cases.length-1){c++;s=0}else return end();show()}
+function end(){const p=Math.round(score/max*100);
+$("#app").innerHTML=`<div class="card"><h2>Debrief</h2><p><b>Final score: ${score}/${max} (${p}%)</b> ${p>=80?"Excellent.":p>=50?"Good, review missed points.":"Please revisit the cases."}</p>
+<h3>Key take-home points</h3><ul><li>Obstruction plus infection is a urological emergency: antibiotics, resuscitation and urgent drainage (nephrostomy or stent).</li><li>Non-contrast CT KUB is first-line for suspected stones; look for hydronephrosis, stranding and stone size and position.</li><li>Do not delay antibiotics for imaging in septic shock; noradrenaline first-line, MAP ≥65.</li><li>Hyperkalaemia with ECG changes: calcium first, then insulin-dextrose and salbutamol; relieve obstruction.</li><li>Watch for post-obstructive diuresis after decompression.</li><li>Solitary kidney with obstruction or AKI needs urgent decompression; avoid NSAIDs.</li></ul>
+<button class="pri" onclick="restart()">Restart</button></div>`}
+function restart(){c=0;s=0;score=0;max=0;log=[];intro()}
+intro();
+</script>
+</body>
+</html>
