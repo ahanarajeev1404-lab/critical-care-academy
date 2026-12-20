@@ -1,0 +1,2506 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ACS Simulation Lab — DM Critical Care Medicine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom critical care telemetry & anatomical styling */
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    #three-heart-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 0.75rem;
+      cursor: grab;
+    }
+    #three-heart-container canvas:active {
+      cursor: grabbing;
+    }
+    .ecg-grid {
+      background-image:
+        linear-gradient(to right, rgba(239, 68, 68, 0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(239, 68, 68, 0.14) 1px, transparent 1px),
+        linear-gradient(to right, rgba(239, 68, 68, 0.30) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(239, 68, 68, 0.30) 1px, transparent 1px);
+      background-size: 8px 8px, 8px 8px, 40px 40px, 40px 40px;
+    }
+    .bullseye-seg {
+      transition: transform 0.15s ease, fill-opacity 0.2s ease, stroke-width 0.15s ease;
+      cursor: pointer;
+    }
+    .bullseye-seg:hover {
+      filter: brightness(1.15);
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.35); }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    }
+    .critical-pulse {
+      animation: pulseGlow 2.2s infinite;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 transition-colors duration-200">
+  <!-- Educational Simulation Banner -->
+  <div id="sim-disclaimer-banner" class="bg-amber-950/90 border-b border-amber-500/40 text-amber-100 px-3 py-2 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-start sm:items-center gap-2">
+        <span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 font-mono font-semibold text-[11px] text-amber-200 shrink-0">
+          EDUCATIONAL SIMULATION ONLY
+        </span>
+        <span>
+          Simulated ECGs, echocardiograms, angiograms, and patient vitals are for <strong>DM Critical Care Medicine postgraduate training</strong>—not a substitute for bedside clinical judgement, institutional protocols, or real-time patient care.
+        </span>
+      </div>
+      <span class="font-mono text-[11px] text-amber-300/90">
+        Refs: 2025 ACC/AHA/ACEP/NAEMSP/SCAI • 2023 ESC ACS • CSI/ICMR/MoHFW
+      </span>
+    </div>
+  </div>
+
+  <!-- Top Clinical Header -->
+  <header class="sticky top-0 z-40 bg-slate-900/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-lg bg-rose-600/20 border border-rose-500/50 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-rose-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M22 12h-4l-3 9L9 3l-3 9H2" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight truncate">ACS Simulation Lab</h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+              DM Critical Care ICU
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate">Acute Coronary Syndrome • Reperfusion • Haemodynamics • OSCE &amp; Guidelines</p>
+        </div>
+      </div>
+
+      <!-- Global Telemetry & Controls -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div class="hidden lg:flex items-center gap-3 px-3 py-1.5 rounded-lg bg-slate-950/80 border border-slate-800 text-xs tabular-nums">
+          <span class="text-emerald-400 font-mono">HR <strong id="hdr-hr">78</strong></span>
+          <span class="text-slate-600">|</span>
+          <span class="text-rose-400 font-mono">BP <strong id="hdr-bp">126/78</strong></span>
+          <span class="text-slate-600">|</span>
+          <span class="text-sky-400 font-mono">SpO2 <strong id="hdr-spo2">97%</strong></span>
+          <span class="text-slate-600">|</span>
+          <span class="text-amber-300 font-mono">Score <strong id="hdr-score">0</strong></span>
+        </div>
+
+        <button id="theme-toggle-btn" type="button" aria-label="Toggle light or dark theme"
+          class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          <svg id="icon-sun" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="5" /><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42" />
+          </svg>
+          <svg id="icon-moon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+
+        <button id="mobile-nav-btn" type="button" aria-label="Toggle module navigation"
+          class="lg:hidden p-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-medium text-xs flex items-center gap-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+          <span>Modules</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace Layout -->
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+    <!-- Left Module Navigation Sidebar -->
+    <aside id="module-sidebar" class="hidden lg:block lg:col-span-3 space-y-2 lg:sticky lg:top-20">
+      <div class="rounded-xl bg-slate-900 border border-slate-800 p-2.5 space-y-1">
+        <div class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          Simulation Modules (1–6 Core Labs)
+        </div>
+
+        <button data-mod="anatomy" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-between transition bg-rose-600/20 text-rose-200 border border-rose-500/40">
+          <span>1. Coronary Anatomy &amp; 3D</span>
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20">M1</span>
+        </button>
+
+        <button data-mod="ecg" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-between transition text-slate-300 hover:bg-slate-800/80 border border-transparent">
+          <span>2. 12-Lead ECG &amp; Localisation</span>
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800">M2</span>
+        </button>
+
+        <button data-mod="echo" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-between transition text-slate-300 hover:bg-slate-800/80 border border-transparent">
+          <span>3. ECG–Echo 17-Segment Lab</span>
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800">M3</span>
+        </button>
+
+        <button data-mod="classification" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-between transition text-slate-300 hover:bg-slate-800/80 border border-transparent">
+          <span>4. ACS, Takotsubo &amp; Mimics</span>
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800">M4</span>
+        </button>
+
+        <button data-mod="reperfusion" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-between transition text-slate-300 hover:bg-slate-800/80 border border-transparent">
+          <span>5. ED–ICU, Antithrombotics &amp; PCI</span>
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800">M5</span>
+        </button>
+
+        <button data-mod="icu-cases" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-between transition text-slate-300 hover:bg-slate-800/80 border border-transparent">
+          <span>6. ICU, Cases, OSCE &amp; Guidelines</span>
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-800">M6</span>
+        </button>
+      </div>
+
+      <!-- Quick Competency Summary Card -->
+      <div class="rounded-xl bg-slate-900 border border-slate-800 p-3 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-200">Trainee Readiness</span>
+          <span id="sidebar-competency-pct" class="font-mono text-xs text-emerald-400 font-bold">0%</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+          <div id="sidebar-competency-bar" class="h-full bg-gradient-to-r from-cyan-500 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[11px] pt-1">
+          <div class="p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
+            <div class="text-slate-400">ECG Acc.</div>
+            <div id="stat-ecg-acc" class="font-mono font-bold text-slate-100 mt-0.5">—</div>
+          </div>
+          <div class="p-2 rounded-lg bg-slate-950/70 border border-slate-800/80">
+            <div class="text-slate-400">Crit. Errors</div>
+            <div id="stat-crit-err" class="font-mono font-bold text-rose-400 mt-0.5">0</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Module Canvas -->
+    <main class="lg:col-span-9 space-y-4 min-w-0">
+      <!-- Feedback Toast / Clinical Alert Box (replaces alert/confirm) -->
+      <div id="clinical-toast" class="hidden rounded-xl border p-3.5 text-xs sm:text-sm flex items-start justify-between gap-3 transition-all">
+        <div id="clinical-toast-body" class="space-y-1"></div>
+        <button id="clinical-toast-close" type="button" class="text-xs font-mono opacity-75 hover:opacity-100 px-2 py-0.5 rounded bg-black/20">
+          DISMISS
+        </button>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 1: CORONARY ANATOMY & 3D-STYLE TERRITORY EXPLORER           -->
+      <!-- =================================================================== -->
+      <section id="mod-anatomy" class="module-panel space-y-4">
+        <div class="rounded-xl bg-slate-900 border border-slate-800 p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <div>
+              <span class="text-[11px] font-mono uppercase tracking-wider text-rose-400">Module 1 • Interactive Anatomy</span>
+              <h2 class="text-lg sm:text-xl font-bold">Coronary Circulation &amp; Myocardial Territory Explorer</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="text-xs text-slate-400">Dominance:</label>
+              <select id="dominance-select" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-100">
+                <option value="right">Right Dominance (~85% — PDA &amp; PLB from RCA)</option>
+                <option value="left">Left Dominance (~8% — PDA &amp; PLB from LCX)</option>
+                <option value="codominant">Codominance (~7% — PDA from RCA, PLB from LCX)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 mt-4">
+            <!-- 3D Heart + Coronary Tree Viewport -->
+            <div class="xl:col-span-7 space-y-3">
+              <div class="relative rounded-xl bg-slate-950 border border-slate-800 h-72 sm:h-80 overflow-hidden">
+                <div id="three-heart-container" class="w-full h-full"></div>
+                <div class="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-md bg-slate-900/85 border border-slate-700/80 text-[11px] text-slate-300 pointer-events-none">
+                  Drag to orbit • Scroll to zoom • Simulated 3D heart &amp; coronary tree
+                </div>
+                <div id="webgl-fallback" class="hidden absolute inset-0 flex items-center justify-center p-4 text-center text-xs text-slate-300 bg-slate-950">
+                  Interactive 2D Coronary Tree fallback active (WebGL unavailable in this viewport).
+                </div>
+              </div>
+
+              <!-- Artery & Occlusion Level Controls -->
+              <div class="rounded-xl bg-slate-950/70 border border-slate-800 p-3 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label for="artery-select" class="text-xs font-semibold text-slate-200">Select Coronary Artery / Branch:</label>
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs text-slate-400">Occlusion Severity:</span>
+                    <button id="toggle-occlusion-btn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">
+                      Simulate 100% Acute Occlusion
+                    </button>
+                  </div>
+                </div>
+
+                <select id="artery-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs sm:text-sm text-slate-100">
+                  <option value="lmca">Left Main Coronary Artery (LMCA) — High-Risk Global/Anterior/Lateral</option>
+                  <option value="lad_prox">Proximal LAD (Before D1 &amp; S1) — Extensive Anterior + Septal + High Lateral</option>
+                  <option value="lad_mid">Mid LAD (After D1 / Involving Septals) — Anterior &amp; Anteroseptal</option>
+                  <option value="lad_dist">Distal LAD (Apical Wrap) — Apical / Distal Anterior</option>
+                  <option value="diag">Diagonal Branches (D1/D2) — High Anterolateral Wall</option>
+                  <option value="septal">Septal Perforators — Interventricular Septum &amp; His-Purkinje Conduction</option>
+                  <option value="lcx">Left Circumflex (LCX) — Lateral Wall (Posterior if Left Dominant)</option>
+                  <option value="om">Obtuse Marginal Branches (OM1/OM2) — Lateral / Anterolateral Wall</option>
+                  <option value="rca_prox">Proximal RCA (Before RV Marginal) — Inferior + RV + SA/AV Nodal Risk</option>
+                  <option value="rca_mid">Mid RCA (Acute Marginal Territory) — Inferior &amp; RV Free Wall</option>
+                  <option value="rca_dist">Distal RCA (At Crux) — Inferior + PDA/PLB Territory</option>
+                  <option value="pda">Posterior Descending Artery (PDA) — Inferior Wall &amp; Basal/Mid Inferior Septum</option>
+                  <option value="plb">Posterolateral Branches (PLB) — Inferolateral / Posterior Wall</option>
+                  <option value="sa_av_nodal">SA &amp; AV Nodal Branches — Sinus Bradycardia / AV Block Substrate</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Anatomical Correlation & Collateral Intelligence -->
+            <div class="xl:col-span-5 space-y-3">
+              <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span id="anat-vessel-badge" class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono text-xs font-semibold">LMCA</span>
+                  <span id="anat-status-pill" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-medium">Patent Baseline</span>
+                </div>
+                <h3 id="anat-vessel-title" class="text-base font-bold text-white">Left Main Coronary Artery</h3>
+                <p id="anat-territory-desc" class="text-xs text-slate-300 leading-relaxed"></p>
+
+                <div class="grid grid-cols-1 gap-2 pt-1 text-xs">
+                  <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                    <span class="font-semibold text-cyan-300 block mb-0.5">Expected ECG Leads &amp; Pattern</span>
+                    <span id="anat-ecg-info" class="text-slate-300"></span>
+                  </div>
+                  <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                    <span class="font-semibold text-amber-300 block mb-0.5">Echo RWMA &amp; Haemodynamic Impact</span>
+                    <span id="anat-echo-info" class="text-slate-300"></span>
+                  </div>
+                  <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                    <span class="font-semibold text-emerald-300 block mb-0.5">Coronary Collateral Pathways</span>
+                    <span id="anat-collateral-info" class="text-slate-300"></span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Angiography & Territory Check Exercise -->
+              <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-100">Angiography &amp; Territory Correlation Check</span>
+                  <button id="next-angio-q-btn" type="button" class="text-[11px] font-mono text-cyan-400 hover:underline">New Case</button>
+                </div>
+                <p id="angio-q-prompt" class="text-xs text-slate-300 leading-relaxed"></p>
+                <div id="angio-q-options" class="grid grid-cols-1 gap-1.5"></div>
+                <div id="angio-q-feedback" class="hidden text-xs p-2.5 rounded-lg border"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 2: 12-LEAD ECG INTERPRETATION & INFARCT LOCALISATION LAB     -->
+      <!-- =================================================================== -->
+      <section id="mod-ecg" class="module-panel hidden space-y-4">
+        <div class="rounded-xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <div>
+              <span class="text-[11px] font-mono uppercase tracking-wider text-rose-400">Module 2 • Electrocardiology Lab</span>
+              <h2 class="text-lg sm:text-xl font-bold">12-Lead ECG Interpretation, Lead Mapping &amp; Infarct Localisation</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button data-ecg-sub="sim" class="ecg-sub-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white">ECG Simulator</button>
+              <button data-ecg-sub="map" class="ecg-sub-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Lead Territory Matrix</button>
+              <button data-ecg-sub="patterns" class="ecg-sub-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Special Patterns</button>
+            </div>
+          </div>
+
+          <!-- Sub-view A: Dynamic ECG Simulator & Trainee Interpretation -->
+          <div id="ecg-sub-sim" class="space-y-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 rounded-xl bg-slate-950/80 border border-slate-800 p-3">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">ECG Preset / Scenario</label>
+                <select id="ecg-preset-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100">
+                  <option value="prox_lad">Proximal LAD STEMI (Anterior + V1–V4 + I/aVL)</option>
+                  <option value="inf_rv">Inferior STEMI + RV Involvement (II/III/aVF + V3R–V4R)</option>
+                  <option value="post_mi">Posterior MI (V1–V3 ST Depression + Tall R; V7–V9 STE)</option>
+                  <option value="wellens">Wellens Syndrome Type A/B (Deep/Biphasic V2–V3 T-inv)</option>
+                  <option value="de_winter">De Winter Pattern (Upsloping STD + Tall Symmetrical T)</option>
+                  <option value="lmca_avr">LMCA / Multivessel (aVR STE + Diffuse STD)</option>
+                  <option value="lbbb_acs">LBBB with Modified Sgarbossa Concordant STE</option>
+                  <option value="normal_hyperacute">Hyperacute T Waves (Early Stage)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Heart Rate: <span id="ecg-hr-val" class="font-mono text-emerald-400">84</span> bpm</label>
+                <input id="ecg-hr-slider" type="range" min="38" max="155" value="84" class="w-full accent-rose-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">ST Displacement: <span id="ecg-st-val" class="font-mono text-amber-300">+3.5</span> mm</label>
+                <input id="ecg-st-slider" type="range" min="-3" max="6" step="0.5" value="3.5" class="w-full accent-rose-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Evolution Stage</label>
+                <select id="ecg-stage-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100">
+                  <option value="hyperacute">Hyperacute (&lt;1–2h)</option>
+                  <option value="acute_ste" selected>Acute ST Elevation + Reciprocal</option>
+                  <option value="q_evolution">Pathological Q + Evolving T-Inv</option>
+                  <option value="chronic">Chronic / Persistent Q</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Live 12-Lead Canvas -->
+            <div class="rounded-xl bg-slate-950 border border-slate-800 p-3">
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-[11px] font-mono">
+                <span class="text-rose-400 font-semibold">SIMULATED 12-LEAD ECG • 25 mm/s • 10 mm/mV</span>
+                <span id="ecg-rhythm-readout" class="text-emerald-400">Rhythm: Sinus Rhythm • Click any lead tile to inspect</span>
+              </div>
+              <canvas id="ecg-canvas" class="w-full h-64 sm:h-72 rounded-lg ecg-grid border border-rose-900/40"></canvas>
+              <div id="ecg-lead-inspector" class="mt-2.5 p-2.5 rounded-lg bg-slate-900 border border-slate-800 text-xs text-slate-300">
+                Select or tap a lead territory above or inspect waveform morphology to formulate your DM Critical Care interpretation.
+              </div>
+            </div>
+
+            <!-- Trainee Structured ECG Workup Form -->
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-3">
+              <h3 class="text-sm font-bold text-white">Trainee ECG Diagnostic &amp; Reperfusion Decision</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                <div>
+                  <label class="block text-slate-400 mb-1">1. Infarct Territory</label>
+                  <select id="ans-ecg-territory" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-slate-100">
+                    <option value="">-- Select Territory --</option>
+                    <option value="anterior">Anterior / Anteroseptal (V1–V4)</option>
+                    <option value="inferior_rv">Inferior + Right Ventricular (II, III, aVF, V3R–V4R)</option>
+                    <option value="posterior">Posterior (V7–V9 / V1–V3 reciprocal)</option>
+                    <option value="lateral">Lateral / High Lateral (I, aVL, V5–V6)</option>
+                    <option value="lmca_multivessel">LMCA / Severe Subendocardial Ischaemia</option>
+                    <option value="pre_infarction_lad">Proximal LAD Restenosis / Pre-Occlusion (Wellens / De Winter)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">2. Culprit Artery &amp; Level</label>
+                  <select id="ans-ecg-culprit" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-slate-100">
+                    <option value="">-- Select Culprit --</option>
+                    <option value="prox_lad">Proximal LAD (before D1/S1)</option>
+                    <option value="prox_rca">Proximal RCA (with RV branch)</option>
+                    <option value="lcx_pda">LCX or Dominant RCA (Posterior/Lateral)</option>
+                    <option value="lad_critical">Critical LAD Stenosis (LAD)</option>
+                    <option value="lmca">Left Main / Severe 3-Vessel CAD</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">3. Key Associated Complication Risk</label>
+                  <select id="ans-ecg-comp" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-slate-100">
+                    <option value="">-- Select Risk --</option>
+                    <option value="cardiogenic_shock_lvhf">Extensive Anterior LV Pump Failure / Cardiogenic Shock</option>
+                    <option value="rv_shock_avb">RV Infarction Hypotension / AV Nodal Block</option>
+                    <option value="mr_lateral">Lateral/Posterior Wall Ischaemia / Papillary Muscle Dysfunction</option>
+                    <option value="imminent_anterior_mi">Imminent Anterior STEMI if Unmonitored / Stress Tested</option>
+                    <option value="global_haemodynamic_collapse">Haemodynamic Collapse / Multivessel Ischaemia</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-slate-400 mb-1">4. Immediate Next Action</label>
+                  <select id="ans-ecg-action" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-slate-100">
+                    <option value="">-- Select Action --</option>
+                    <option value="emergent_reperfusion">Activate Cath Lab (Primary PCI) / Reperfusion + DAPT + AC</option>
+                    <option value="rv_leads_volume_care">Obtain V3R–V4R, Avoid Nitrates/Diuretics, Primary PCI</option>
+                    <option value="post_leads_reperfusion">Obtain V7–V9 Posterior Leads &amp; Emergent Reperfusion</option>
+                    <option value="urgent_angio_no_stress">Urgent Coronary Angiography; Avoid Stress Testing</option>
+                    <option value="icu_haemodynamic_angio">ICU Resuscitation, Haemodynamic Support &amp; Urgent Cath Lab</option>
+                  </select>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-3 pt-1">
+                <button id="submit-ecg-eval-btn" type="button" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold transition">
+                  Evaluate ECG Interpretation
+                </button>
+                <span id="ecg-eval-badge" class="text-xs font-mono text-slate-400"></span>
+              </div>
+              <div id="ecg-eval-feedback" class="hidden rounded-lg p-3 text-xs border leading-relaxed"></div>
+            </div>
+          </div>
+
+          <!-- Sub-view B: Interactive Lead-to-Territory Matrix -->
+          <div id="ecg-sub-map" class="hidden space-y-4">
+            <p class="text-xs sm:text-sm text-slate-300">
+              Select an ECG lead group below to inspect the supplied myocardial territory, expected culprit vessel, and reciprocal leads.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <button type="button" data-lead-group="inferior" class="lead-map-btn p-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-rose-500 text-left transition">
+                <div class="font-mono text-xs font-bold text-rose-400">II, III, aVF</div>
+                <div class="text-sm font-semibold mt-1">Inferior</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Usually RCA (~80–85%), less often LCX</div>
+              </button>
+              <button type="button" data-lead-group="anterior" class="lead-map-btn p-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-rose-500 text-left transition">
+                <div class="font-mono text-xs font-bold text-rose-400">V1–V4</div>
+                <div class="text-sm font-semibold mt-1">Septal / Anterior</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Left Anterior Descending (LAD)</div>
+              </button>
+              <button type="button" data-lead-group="lateral" class="lead-map-btn p-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-rose-500 text-left transition">
+                <div class="font-mono text-xs font-bold text-rose-400">I, aVL, V5–V6</div>
+                <div class="text-sm font-semibold mt-1">Lateral / Anterolateral</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">LCX or LAD Diagonal branches</div>
+              </button>
+              <button type="button" data-lead-group="posterior" class="lead-map-btn p-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-rose-500 text-left transition">
+                <div class="font-mono text-xs font-bold text-rose-400">V7–V9</div>
+                <div class="text-sm font-semibold mt-1">Posterior (Inferobasal)</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">LCX or RCA (dominant)</div>
+              </button>
+              <button type="button" data-lead-group="rv" class="lead-map-btn p-3 rounded-xl bg-slate-950 border border-slate-800 hover:border-rose-500 text-left transition">
+                <div class="font-mono text-xs font-bold text-rose-400">V3R–V4R</div>
+                <div class="text-sm font-semibold mt-1">Right Ventricular</div>
+                <div class="text-[11px] text-slate-400 mt-0.5">Proximal RCA (before RV marginal)</div>
+              </button>
+            </div>
+            <div id="lead-map-detail" class="rounded-xl bg-slate-950 border border-slate-800 p-4 text-xs sm:text-sm text-slate-300 leading-relaxed"></div>
+          </div>
+
+          <!-- Sub-view C: High-Yield ECG Patterns & Variations -->
+          <div id="ecg-sub-patterns" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+              <div class="font-bold text-rose-300">Proximal vs. Distal LAD Occlusion</div>
+              <p class="text-slate-300">Proximal LAD (proximal to D1 &amp; S1) often shows ST elevation across V1–V4 plus I and aVL, with inferior ST depression (II, III, aVF) and RBBB/fascicular block risk. Distal LAD tends to spare aVL and may have less inferior reciprocal depression.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+              <div class="font-bold text-rose-300">Inferior STEMI + RV Involvement &amp; Posterior MI</div>
+              <p class="text-slate-300">In inferior STEMI, ST elevation in lead III &gt; lead II and STE in V1 / V3R–V4R suggest RV infarction (preload-sensitive; avoid nitrates/morphine-induced venodilation). Horizontal ST depression in V1–V3 with upright T waves warrants V7–V9 posterior leads for posterior STEMI.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+              <div class="font-bold text-amber-300">Wellens Syndrome &amp; De Winter Pattern</div>
+              <p class="text-slate-300"><strong>Wellens:</strong> Pain-free or recent angina with deep symmetrical T-wave inversion (Type B) or biphasic +/- T waves (Type A) in V2–V3 indicating critical proximal LAD stenosis. <strong>De Winter:</strong> ST depression &gt;1 mm at J-point upsloping into tall, prominent symmetrical T waves in precordial leads—STEMI equivalent requiring immediate reperfusion.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+              <div class="font-bold text-amber-300">aVR Elevation, LBBB &amp; Paced Rhythm</div>
+              <p class="text-slate-300">ST elevation in aVR &gt; V1 with widespread ST depression across multiple leads can reflect LMCA or severe multivessel/subendocardial ischaemia. In LBBB or RV-paced rhythm, concordant ST changes or Smith-modified Sgarbossa criteria help identify acute occlusion.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 3: ECG–ECHOCARDIOGRAPHY CORRELATION (17-SEGMENT LV MODEL)    -->
+      <!-- =================================================================== -->
+      <section id="mod-echo" class="module-panel hidden space-y-4">
+        <div class="rounded-xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <div>
+              <span class="text-[11px] font-mono uppercase tracking-wider text-cyan-400">Module 3 • Critical Care Echocardiography</span>
+              <h2 class="text-lg sm:text-xl font-bold">ECG–Echocardiography Correlation (17-Segment LV Bullseye)</h2>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="text-xs text-slate-400">Echo View:</label>
+              <select id="echo-view-select" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100">
+                <option value="plax">Parasternal Long-Axis (PLAX)</option>
+                <option value="psax">Parasternal Short-Axis (PSAX — Mid/Apical)</option>
+                <option value="a4c">Apical 4-Chamber (A4C)</option>
+                <option value="a2c">Apical 2-Chamber (A2C)</option>
+                <option value="a3c">Apical 3-Chamber (A3C / LAX)</option>
+                <option value="subcostal">Subcostal View (IVC / Pericardium)</option>
+                <option value="rv_focused">RV-Focused View (TAPSE / RV Free Wall)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <!-- 17-Segment Bullseye Plot -->
+            <div class="lg:col-span-5 rounded-xl bg-slate-950 border border-slate-800 p-4 flex flex-col items-center">
+              <div class="w-full flex items-center justify-between text-xs mb-2">
+                <span class="font-semibold text-slate-200">17-Segment LV Bullseye</span>
+                <span class="font-mono text-[11px] text-slate-400">Click segment to inspect</span>
+              </div>
+
+              <svg id="bullseye-svg" viewBox="0 0 320 320" class="w-64 h-64 sm:w-72 sm:h-72 select-none">
+                <!-- Populated dynamically via JS with 17 segments + labels -->
+              </svg>
+
+              <div class="w-full grid grid-cols-3 gap-1.5 mt-2 text-[10px] font-mono">
+                <div class="flex items-center gap-1.5 p-1.5 rounded bg-slate-900 border border-slate-800">
+                  <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span><span>LAD Terr.</span>
+                </div>
+                <div class="flex items-center gap-1.5 p-1.5 rounded bg-slate-900 border border-slate-800">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span><span>RCA Terr.</span>
+                </div>
+                <div class="flex items-center gap-1.5 p-1.5 rounded bg-slate-900 border border-slate-800">
+                  <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span><span>LCX Terr.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Interactive ECG-to-Echo Prediction Challenge & Echo Findings -->
+            <div class="lg:col-span-7 space-y-3">
+              <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-cyan-300">ECG → Echo Correlation Challenge</span>
+                  <button id="echo-next-case-btn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs font-medium">
+                    Next Echo Case
+                  </button>
+                </div>
+                <div id="echo-case-ecg-box" class="p-3 rounded-lg bg-slate-900 border border-slate-800 text-xs space-y-1">
+                  <div class="font-semibold text-rose-300" id="echo-case-title">Case 1: Anterior STEMI (STE V1–V4, I, aVL)</div>
+                  <p class="text-slate-300" id="echo-case-desc"></p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <div>
+                    <label class="block text-slate-400 mb-1">Predict Primary Echo Abnormality &amp; Complication</label>
+                    <select id="echo-pred-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 text-slate-100">
+                      <option value="">-- Choose Echo Finding --</option>
+                      <option value="ant_septal_akinesia">Anteroseptal &amp; Apical Akinesia + Reduced LVEF</option>
+                      <option value="rv_dilatation_inf">Inferior Hypokinesia + RV Dilatation/Dysfunction</option>
+                      <option value="pap_muscle_mr">Posteromedial Papillary Muscle Rupture + Flail Leaflet / Severe MR</option>
+                      <option value="vsr_shunt">Ventricular Septal Rupture (Left-to-Right Shunt on Colour Doppler)</option>
+                      <option value="free_wall_tamponade">Free Wall Rupture + Pericardial Effusion / Tamponade</option>
+                    </select>
+                  </div>
+                  <div class="flex items-end">
+                    <button id="echo-check-btn" type="button" class="w-full px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold transition">
+                      Reveal Echo View &amp; Verify
+                    </button>
+                  </div>
+                </div>
+
+                <div id="echo-challenge-result" class="hidden p-3 rounded-lg border text-xs leading-relaxed"></div>
+              </div>
+
+              <!-- Annotated Echo View & Mechanical Complications Reference -->
+              <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <h3 id="echo-view-title" class="text-sm font-bold text-white">Parasternal Long-Axis (PLAX)</h3>
+                  <span class="text-[11px] font-mono text-cyan-400">Annotated Clinical Simulation</span>
+                </div>
+                <p id="echo-view-summary" class="text-xs text-slate-300 leading-relaxed"></p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-1">
+                  <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                    <div class="font-semibold text-amber-300">Segments &amp; Haemodynamics</div>
+                    <div id="echo-view-hemo" class="text-slate-300 mt-0.5"></div>
+                  </div>
+                  <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                    <div class="font-semibold text-rose-300">Mechanical Complication Clue</div>
+                    <div id="echo-view-mech" class="text-slate-300 mt-0.5"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 4: ACS CLASSIFICATION, TAKOTSUBO & MIMICS MATRIX             -->
+      <!-- =================================================================== -->
+      <section id="mod-classification" class="module-panel hidden space-y-4">
+        <div class="rounded-xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <div>
+              <span class="text-[11px] font-mono uppercase tracking-wider text-purple-400">Module 4 • Nosology &amp; Differential ICU</span>
+              <h2 class="text-lg sm:text-xl font-bold">ACS Classification, Takotsubo Cardiomyopathy &amp; Mimics</h2>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button data-m4-tab="matrix" class="m4-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-600 text-white">STEMI / NSTEMI / Special / Mimics</button>
+              <button data-m4-tab="takotsubo" class="m4-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Takotsubo &amp; LVOTO Lab</button>
+            </div>
+          </div>
+
+          <!-- Sub-tab A: Comprehensive Classification & Mimics Explorer -->
+          <div id="m4-tab-matrix" class="space-y-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="m4-category-filter" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100">
+                <option value="all">All Categories (STEMI, NSTEMI, Special, Mimics)</option>
+                <option value="STEMI">A. STEMI Subtypes (Anterior, Inferior, RV, Posterior, Shock, Arrest)</option>
+                <option value="NSTEMI">B. NSTEMI &amp; MINOCA (Type 1, Type 2, High/Very-High Risk, MINOCA)</option>
+                <option value="Special">C. Special ACS (SCAD, Vasospasm, Embolism, Anaemia, Sepsis, Hypoxaemia)</option>
+                <option value="Mimics">D. MI Mimics (Pericarditis, Myocarditis, Takotsubo, PE, Aortic Dissection, HyperK)</option>
+              </select>
+              <input id="m4-search-input" type="text" placeholder="Filter condition, ECG, echo, or biomarker..."
+                class="flex-1 min-w-[200px] bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 placeholder-slate-500" />
+            </div>
+
+            <div id="m4-matrix-cards" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+
+          <!-- Sub-tab B: Dedicated Takotsubo Cardiomyopathy & LVOTO Simulation -->
+          <div id="m4-tab-takotsubo" class="hidden space-y-4">
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm sm:text-base font-bold text-white">Takotsubo Cardiomyopathy Variant &amp; Shock Phenotype Simulator</h3>
+                  <p class="text-xs text-slate-400">Evaluate ballooning variants, LV outflow tract obstruction (LVOTO), and vasoactive pitfalls.</p>
+                </div>
+                <select id="ttc-variant-select" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100">
+                  <option value="apical_lvoto">Apical Ballooning + Dynamic LVOTO &amp; SAM-MR (Shock)</option>
+                  <option value="mid_vent">Mid-Ventricular Ballooning + Acute Pulmonary Oedema</option>
+                  <option value="basal_reverse">Basal / Inverted Takotsubo (Subarachnoid / Neuro Trigger)</option>
+                  <option value="focal_cmr">Focal Variant — Differentiating from Myocarditis / MINOCA on CMR</option>
+                </select>
+              </div>
+
+              <div id="ttc-variant-details" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs"></div>
+
+              <!-- Trainee Decision: Shock & Inotrope Safety in LVOTO -->
+              <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 space-y-2.5">
+                <div class="text-xs font-bold text-amber-300">ICU Decision: Patient has BP 82/54 mmHg, Systolic Murmur at LLSB, &amp; LVOTO Gradient 68 mmHg on Echo</div>
+                <p class="text-xs text-slate-300">Which haemodynamic management approach avoids worsening dynamic LV outflow tract obstruction?</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                  <button type="button" data-ttc-choice="wrong_dobutamine" class="ttc-opt-btn p-2.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-rose-500 text-left">
+                    Start high-dose Dobutamine + aggressive diuresis
+                  </button>
+                  <button type="button" data-ttc-choice="right_volume_phenylephrine" class="ttc-opt-btn p-2.5 rounded-lg bg-slate-950 border border-slate-700 hover:border-emerald-500 text-left">
+                    Cautious volume expansion (if non-oedematous) + Pure Vasopressor (Phenylephrine / Norepinephrine) + Avoid Inotropes
+                  </button>
+                </div>
+                <div id="ttc-decision-feedback" class="hidden p-2.5 rounded-lg text-xs border"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 5: ED–ICU RESUSCITATION, ANTITHROMBOTICS & REPERFUSION       -->
+      <!-- =================================================================== -->
+      <section id="mod-reperfusion" class="module-panel hidden space-y-4">
+        <div class="rounded-xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <div>
+              <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400">Module 5 • Acute Care, Pharmacology &amp; Reperfusion</span>
+              <h2 class="text-lg sm:text-xl font-bold">ED-to-ICU Resuscitation, Antithrombotics, PCI, Fibrinolysis &amp; NSTEMI</h2>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button data-m5-tab="ed-icu" class="m5-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white">ED Monitor &amp; Risk</button>
+              <button data-m5-tab="antithrombotic" class="m5-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Antithrombotic Calc</button>
+              <button data-m5-tab="reperfusion" class="m5-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">PCI / Lysis / NSTEMI</button>
+            </div>
+          </div>
+
+          <!-- Sub-tab A: ED Monitor, ABCDE & Risk Stratification -->
+          <div id="m5-tab-ed-icu" class="space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <!-- Live ICU Monitor -->
+              <div class="lg:col-span-7 rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-mono uppercase text-emerald-400 font-bold">ICU Bedside Telemetry Monitor</span>
+                  <div class="flex items-center gap-2">
+                    <button id="advance-time-btn" type="button" class="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">
+                      +15 Min Time Elapsed
+                    </button>
+                    <span id="sim-clock-display" class="font-mono text-xs text-amber-300">T +00m</span>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
+                  <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                    <div class="text-slate-400 text-[10px]">HR (bpm)</div>
+                    <div id="mon-hr" class="text-lg font-mono font-bold text-emerald-400">88</div>
+                  </div>
+                  <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                    <div class="text-slate-400 text-[10px]">BP (mmHg)</div>
+                    <div id="mon-bp" class="text-lg font-mono font-bold text-rose-400">112/68</div>
+                  </div>
+                  <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                    <div class="text-slate-400 text-[10px]">SpO2 / RR</div>
+                    <div id="mon-spo2-rr" class="text-base font-mono font-bold text-sky-400 mt-0.5">95% • 22/m</div>
+                  </div>
+                  <div class="p-2.5 rounded-lg bg-slate-900 border border-slate-800">
+                    <div class="text-slate-400 text-[10px]">UOP / Temp</div>
+                    <div id="mon-uop-temp" class="text-base font-mono font-bold text-amber-300 mt-0.5">25 mL/h • 36.8°C</div>
+                  </div>
+                </div>
+
+                <canvas id="monitor-ecg-canvas" class="w-full h-28 rounded-lg bg-black border border-slate-800"></canvas>
+
+                <div class="p-3 rounded-lg bg-slate-900/90 border border-slate-800 text-xs space-y-1">
+                  <div class="font-semibold text-white">Atypical Presentation Context (Elderly / Female / Diabetic)</div>
+                  <p id="ed-patient-vignette" class="text-slate-300 leading-relaxed">
+                    74-year-old woman with type 2 diabetes presents with exertional dyspnoea, nausea, and epigastric discomfort for 3 hours without classic crushing substernal chest pain. Unchecked delays in ECG (&gt;10 min) or reperfusion worsen shock and lactate.
+                  </p>
+                </div>
+              </div>
+
+              <!-- Risk Stratification & ABCDE Checklist -->
+              <div class="lg:col-span-5 rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3 text-xs">
+                <h3 class="text-sm font-bold text-white">Risk Stratification &amp; Killip / Shock Staging</h3>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-slate-400 block mb-1">Age (yrs)</label>
+                    <input id="risk-age" type="number" min="18" max="105" value="74" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono" />
+                  </div>
+                  <div>
+                    <label class="text-slate-400 block mb-1">Systolic BP (mmHg)</label>
+                    <input id="risk-sbp" type="number" min="40" max="260" value="112" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono" />
+                  </div>
+                  <div>
+                    <label class="text-slate-400 block mb-1">Heart Rate (bpm)</label>
+                    <input id="risk-hr" type="number" min="25" max="220" value="88" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono" />
+                  </div>
+                  <div>
+                    <label class="text-slate-400 block mb-1">Creatinine (mg/dL)</label>
+                    <input id="risk-cr" type="number" step="0.1" min="0.3" max="15" value="1.4" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono" />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="text-slate-400 block mb-1">Killip Class</label>
+                    <select id="risk-killip" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5">
+                      <option value="I">Class I (No rales / S3)</option>
+                      <option value="II" selected>Class II (Rales &lt;50%, JVD)</option>
+                      <option value="III">Class III (Pulmonary oedema)</option>
+                      <option value="IV">Class IV (Cardiogenic shock)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="text-slate-400 block mb-1">SCAI Shock Stage</label>
+                    <select id="risk-scai" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5">
+                      <option value="A">Stage A (At risk)</option>
+                      <option value="B" selected>Stage B (Beginning / Pre-shock)</option>
+                      <option value="C">Stage C (Classic shock)</option>
+                      <option value="D">Stage D (Deteriorating)</option>
+                      <option value="E">Stage E (Extremis)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <button id="calc-risk-btn" type="button" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition">
+                  Compute GRACE / TIMI / HEART Context
+                </button>
+
+                <div id="risk-output-box" class="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1 text-slate-300">
+                  Enter parameters and click Compute to view estimated risk tier and recommended pathway.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab B: Antithrombotic & Anticoagulant Calculator (Zero Silent Defaults) -->
+          <div id="m5-tab-antithrombotic" class="hidden space-y-4">
+            <div class="rounded-xl bg-slate-950/80 border border-slate-800 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm sm:text-base font-bold text-white">Strict-Input Antithrombotic &amp; Anticoagulation Selector</h3>
+                  <p class="text-xs text-amber-300/90">
+                    Safety Rule: Missing weight, renal function, or stroke history will NOT be silently guessed—explicit clinical inputs are required for weight/renal-adjusted agents.
+                  </p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+                <div>
+                  <label class="text-slate-400 block mb-1">ACS Strategy</label>
+                  <select id="at-strategy" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2">
+                    <option value="primary_pci">Primary PCI (STEMI)</option>
+                    <option value="nstemi_invasive">NSTEMI (Invasive Pathway)</option>
+                    <option value="fibrinolysis">Fibrinolysis / Pharmacoinvasive</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-slate-400 block mb-1">Agent to Evaluate</label>
+                  <select id="at-agent" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2">
+                    <option value="aspirin">Aspirin</option>
+                    <option value="ticagrelor">Ticagrelor</option>
+                    <option value="prasugrel">Prasugrel</option>
+                    <option value="clopidogrel">Clopidogrel</option>
+                    <option value="cangrelor">Cangrelor (IV)</option>
+                    <option value="ufh">Unfractionated Heparin (UFH)</option>
+                    <option value="enoxaparin">Enoxaparin</option>
+                    <option value="fondaparinux">Fondaparinux</option>
+                    <option value="bivalirudin">Bivalirudin</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-slate-400 block mb-1">Weight (kg) — Explicit</label>
+                  <input id="at-weight" type="number" step="0.1" placeholder="e.g. 65 (leave blank to test)" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2 font-mono" />
+                </div>
+                <div>
+                  <label class="text-slate-400 block mb-1">CrCl / eGFR (mL/min)</label>
+                  <select id="at-renal" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2">
+                    <option value="">-- Not Entered --</option>
+                    <option value="ge60">&ge; 60 mL/min</option>
+                    <option value="30_59">30–59 mL/min (Moderate CKD)</option>
+                    <option value="lt30">&lt; 30 mL/min (Severe CKD)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-slate-400 block mb-1">Prior Stroke / ICH &amp; Age</label>
+                  <select id="at-stroke-age" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2">
+                    <option value="">-- Select Status --</option>
+                    <option value="no_ich_lt75">No prior ICH/stroke, Age &lt; 75</option>
+                    <option value="no_ich_ge75">No prior ICH/stroke, Age &ge; 75</option>
+                    <option value="prior_stroke_ich">Prior Stroke / TIA / ICH</option>
+                  </select>
+                </div>
+              </div>
+
+              <button id="eval-at-btn" type="button" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs sm:text-sm font-semibold transition">
+                Validate Contraindications &amp; Protocol Guidance
+              </button>
+
+              <div id="at-result-box" class="p-3.5 rounded-xl bg-slate-900 border border-slate-800 text-xs leading-relaxed space-y-1.5 text-slate-300">
+                Select strategy, agent, and patient inputs to inspect contraindications, guideline positioning, and verification requirements.
+              </div>
+            </div>
+          </div>
+
+          <!-- Sub-tab C: Primary PCI, Fibrinolysis / Pharmacoinvasive & NSTEMI Timing -->
+          <div id="m5-tab-reperfusion" class="hidden space-y-4">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+              <!-- STEMI Reperfusion & Pharmacoinvasive -->
+              <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3">
+                <h3 class="text-sm font-bold text-white">STEMI Reperfusion &amp; Pharmacoinvasive Pathway</h3>
+                <div class="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="text-slate-400 block mb-1">Expected FMC-to-PCI Time (min)</label>
+                    <input id="rep-fmc-min" type="number" min="10" max="360" value="165" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono" />
+                  </div>
+                  <div>
+                    <label class="text-slate-400 block mb-1">Symptom Onset (hours)</label>
+                    <input id="rep-onset-hr" type="number" step="0.5" min="0.5" max="48" value="2.5" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 font-mono" />
+                  </div>
+                </div>
+                <label class="flex items-center gap-2 text-slate-300">
+                  <input id="rep-lysis-ci" type="checkbox" class="rounded border-slate-600 bg-slate-900" />
+                  <span>Absolute fibrinolytic contraindication present (e.g., prior ICH / active bleeding)</span>
+                </label>
+                <button id="eval-rep-btn" type="button" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-semibold">
+                  Evaluate Reperfusion Strategy
+                </button>
+                <div id="rep-result-box" class="p-3 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 leading-relaxed"></div>
+              </div>
+
+              <!-- NSTEMI Invasive Timing Decision -->
+              <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3">
+                <h3 class="text-sm font-bold text-white">NSTEMI Invasive Timing Decision</h3>
+                <div>
+                  <label class="text-slate-400 block mb-1">Clinical Presentation Profile</label>
+                  <select id="nstemi-profile-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-2">
+                    <option value="very_high">Refractory angina / Haemodynamic instability / Life-threatening arrhythmia / Acute HF</option>
+                    <option value="early_high">Confirmed NSTEMI (hs-cTn rise/fall) + GRACE &gt;140 or dynamic ST-T changes</option>
+                    <option value="selective_low">Low-risk presentation, negative serial troponins, no recurrent ischaemia</option>
+                  </select>
+                </div>
+                <button id="eval-nstemi-btn" type="button" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold">
+                  Determine Invasive Strategy Window
+                </button>
+                <div id="nstemi-result-box" class="p-3 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 leading-relaxed"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- MODULE 6: ICU COMPLICATIONS, CASES, OSCE & GUIDELINE LIBRARY         -->
+      <!-- =================================================================== -->
+      <section id="mod-icu-cases" class="module-panel hidden space-y-4">
+        <div class="rounded-xl bg-slate-900 border border-slate-800 p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+            <div>
+              <span class="text-[11px] font-mono uppercase tracking-wider text-amber-400">Module 6 • ICU Mastery, Cases, OSCE &amp; Evidence</span>
+              <h2 class="text-lg sm:text-xl font-bold">ICU Complications, Dynamic Cases, OSCE, Prevention &amp; Guidelines</h2>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button data-m6-tab="cases" class="m6-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white">Dynamic Cases</button>
+              <button data-m6-tab="icu-shock" class="m6-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">ICU &amp; MCS</button>
+              <button data-m6-tab="osce" class="m6-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">OSCE Lab</button>
+              <button data-m6-tab="prevention-drugs" class="m6-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Prevention &amp; Drugs</button>
+              <button data-m6-tab="guidelines" class="m6-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700">Guidelines &amp; Stats</button>
+            </div>
+          </div>
+
+          <!-- Sub-tab 1: Dynamic Clinical Case Simulations -->
+          <div id="m6-tab-cases" class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex-1 min-w-[220px]">
+                <label class="text-[11px] text-slate-400 block mb-1">Select Clinical Scenario</label>
+                <select id="case-scenario-select" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100">
+                  <option value="young_ant_stemi">1. Young Smoker with Acute Anterior STEMI</option>
+                  <option value="elderly_atyp_nstemi">2. Elderly Woman with Atypical NSTEMI &amp; CKD</option>
+                  <option value="inf_chb_rv">3. Inferior STEMI with Complete Heart Block &amp; RV Involvement</option>
+                  <option value="post_mi_late">4. Posterior MI with Subtle Precordial ST Depression</option>
+                  <option value="shock_vsr">5. Extensive Anterior MI Complicated by Shock &amp; VSR</option>
+                  <option value="failed_lysis_rescue">6. Failed Thrombolysis Requiring Rescue PCI</option>
+                  <option value="takotsubo_shock">7. Stress-Triggered Apical Ballooning with LVOTO</option>
+                  <option value="pe_mimic">8. Acute Pulmonary Embolism Mimicking ACS with RV Strain</option>
+                </select>
+              </div>
+              <button id="reset-case-btn" type="button" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold mt-4 sm:mt-0">
+                Restart Case
+              </button>
+            </div>
+
+            <div id="case-stage-card" class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+                <span id="case-title-label" class="text-sm font-bold text-white"></span>
+                <span id="case-status-pill" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[11px]">Active Step 1</span>
+              </div>
+              <div id="case-vitals-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono tabular-nums"></div>
+              <p id="case-narrative" class="text-slate-300 leading-relaxed"></p>
+              <div id="case-choices" class="grid grid-cols-1 gap-2 pt-1"></div>
+              <div id="case-consequence" class="hidden p-3 rounded-lg border leading-relaxed"></div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 2: ICU Complications, Vasoactives & MCS -->
+          <div id="m6-tab-icu-shock" class="hidden grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+              <div class="font-bold text-rose-300">Arrhythmias &amp; Electrical Storm in ICU</div>
+              <p class="text-slate-300">Immediate defibrillation for pulseless VT/VF; synchronized cardioversion for unstable regular monomorphic VT; temporary/transvenous pacing for symptomatic CHB; IV amiodarone/lidocaine + beta-blockade + electrolyte repletion (K+/Mg2+) and urgent ischaemia evaluation for recurrent VT/VF storm.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+              <div class="font-bold text-amber-300">Vasoactive Therapy &amp; Invasive Haemodynamics</div>
+              <p class="text-slate-300">Norepinephrine for hypotension/vasoplegia; Dobutamine (with caution for tachycardia/arrhythmias and LVOTO) for low cardiac output; evaluate filling pressures (CVP/PAWP) and cardiac index; culprit-only PCI in cardiogenic shock (avoid routine non-culprit PCI during shock).</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+              <div class="font-bold text-cyan-300">Mechanical Circulatory Support (IABP, Impella, VA-ECMO)</div>
+              <p class="text-slate-300"><strong>Microaxial flow pump (Impella):</strong> May be considered in selected severe AMI cardiogenic shock patients with strict vascular/limb/renal surveillance. <strong>VA-ECMO:</strong> Refractory shock/arrest (watch LV afterload distension—consider LV venting). <strong>IABP:</strong> Not routine for uncomplicated AMI cardiogenic shock; considered selectively as bridge in mechanical complications.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+              <div class="font-bold text-emerald-300">Mechanical Complications ICU Watch</div>
+              <p class="text-slate-300">Sudden shock + new pansystolic murmur: differentiate papillary muscle rupture (eccentric/severe MR, pulmonary oedema) vs. VSR (step-up O2 sat in RV, harsh murmur) vs. free wall rupture/tamponade (JVD, pulsus paradoxus, effusion)—urgent surgical/structural heart team consult.</p>
+            </div>
+          </div>
+
+          <!-- Sub-tab 3: OSCE Assessment Lab -->
+          <div id="m6-tab-osce" class="hidden space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-sm text-white">OSCE Station &amp; Critical Error Check</span>
+              <div class="flex items-center gap-2">
+                <span id="osce-timer" class="font-mono px-2.5 py-1 rounded bg-slate-950 border border-slate-700 text-amber-300">03:00</span>
+                <button id="next-osce-btn" type="button" class="px-3 py-1.5 rounded bg-cyan-600 hover:bg-cyan-500 text-white font-semibold">Next Station</button>
+              </div>
+            </div>
+            <div id="osce-card" class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3">
+              <div id="osce-title" class="text-sm font-bold text-cyan-300"></div>
+              <p id="osce-stem" class="text-slate-300 leading-relaxed"></p>
+              <div class="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+                <div class="font-semibold text-emerald-300">Expected Actions &amp; Model Answer</div>
+                <p id="osce-model" class="text-slate-300"></p>
+                <div class="font-semibold text-rose-400 pt-1">Critical Error to Avoid: <span id="osce-crit" class="font-normal"></span></div>
+              </div>
+              <button id="mark-osce-pass-btn" type="button" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold">
+                Log Station Competency (+15 pts)
+              </button>
+            </div>
+          </div>
+
+          <!-- Sub-tab 4: Secondary/Primary Prevention & Searchable Drug Library -->
+          <div id="m6-tab-prevention-drugs" class="hidden space-y-4 text-xs">
+            <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-2">
+              <h3 class="text-sm font-bold text-white">Secondary &amp; Primary Prevention (Including Indian Context)</h3>
+              <p class="text-slate-300 leading-relaxed">
+                Default DAPT duration is typically 12 months post-ACS unless individualized for bleeding/ischaemic risk (e.g., shorter DAPT or ticagrelor monotherapy after 1 month in selected patients; PPI for GI bleed risk). Initiate high-intensity statin early; add ezetimibe / PCSK9i / inclisiran / bempedoic acid if LDL-C remains above target (e.g., &ge;70 mg/dL or 55–&lt;70 mg/dL per guideline thresholds). Include RAAS inhibitors, MRA/SGLT2i where indicated for LV dysfunction/HF/diabetes, cardiac rehab, and culturally adapted Indian dietary counselling (balanced dal/lentils, whole grains/millets, vegetables, controlled oil/salt/refined carbs, tobacco cessation).
+              </p>
+            </div>
+
+            <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="text-sm font-bold text-white">Searchable ACS Drug Reference</h3>
+                <input id="drug-search-input" type="text" placeholder="Search drug (e.g. ticagrelor, tenecteplase, UFH)..."
+                  class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 w-full sm:w-64" />
+              </div>
+              <div id="drug-library-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+            </div>
+          </div>
+
+          <!-- Sub-tab 5: Guideline Comparison & Student Performance Dashboard -->
+          <div id="m6-tab-guidelines" class="hidden space-y-4 text-xs">
+            <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-2.5">
+              <h3 class="text-sm font-bold text-white">Guideline Comparison: 2025 ACC/AHA/ACEP/NAEMSP/SCAI vs. 2023 ESC ACS vs. Indian (CSI/ICMR/MoHFW)</h3>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-slate-800 text-slate-400">
+                      <th class="py-2 pr-3">Domain</th>
+                      <th class="py-2 pr-3">2025 ACC/AHA/ACEP/NAEMSP/SCAI</th>
+                      <th class="py-2 pr-3">2023 ESC ACS</th>
+                      <th class="py-2">Indian Context (CSI / ICMR / MoHFW / STEMI India)</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/80 text-slate-300">
+                    <tr>
+                      <td class="py-2 pr-3 font-semibold text-white">P2Y12 &amp; DAPT</td>
+                      <td class="py-2 pr-3">Ticagrelor or prasugrel preferred over clopidogrel in PCI; 12-mo default DAPT; ticagrelor monotherapy &ge;1 mo option; PPI for GI bleed risk.</td>
+                      <td class="py-2 pr-3">Prasugrel or ticagrelor preferred (prasugrel favoured in PCI-naïve); 12-mo default DAPT; tailored de-escalation/monotherapy options.</td>
+                      <td class="py-2">Potent P2Y12i preferred when affordable/accessible; clopidogrel used in fibrinolysis or cost/bleeding constraints; bleeding &amp; adherence vigilance.</td>
+                    </tr>
+                    <tr>
+                      <td class="py-2 pr-3 font-semibold text-white">Reperfusion &amp; Hub-Spoke</td>
+                      <td class="py-2 pr-3">Primary PCI preferred; radial access preferred; intravascular imaging in complex ACS; complete revascularization; culprit-only PCI in shock.</td>
+                      <td class="py-2 pr-3">Primary PCI preferred; radial access; pharmacoinvasive (lysis + PCI 2–24h or rescue) when timely PPCI not feasible; complete revascularization.</td>
+                      <td class="py-2">Hub-and-spoke pharmaco-invasive model crucial given geographic/transport delays to PCI centres; early tenecteplase/fibrinolysis + transfer.</td>
+                    </tr>
+                    <tr>
+                      <td class="py-2 pr-3 font-semibold text-white">Lipids &amp; Shock MCS</td>
+                      <td class="py-2 pr-3">High-intensity statin + non-statin add-on if LDL-C &ge;70 mg/dL (consider if 55–&lt;70 mg/dL); microaxial pump reasonable in selected AMI-CS.</td>
+                      <td class="py-2 pr-3">Early intensive lipid lowering targeting LDL-C &lt;55 mg/dL and &ge;50% reduction; selective MCS/VA-ECMO/IABP per shock phenotype.</td>
+                      <td class="py-2">Early South Asian ASCVD risk &amp; high-intensity statin initiation; tailored escalation with ezetimibe/PCSK9i/inclisiran per affordability &amp; LDL-C.</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="pt-2 flex flex-wrap gap-3 text-[11px] text-cyan-400">
+                <a href="https://pubmed.ncbi.nlm.nih.gov/40014670/" target="_blank" rel="noopener noreferrer" class="hover:underline">2025 ACC/AHA ACS Guideline (PubMed/Circulation) ↗</a>
+                <a href="https://academic.oup.com/eurheartj/article/44/38/3720/7243210" target="_blank" rel="noopener noreferrer" class="hover:underline">2023 ESC ACS Guideline (Eur Heart J) ↗</a>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-slate-950 border border-slate-800 p-4 space-y-2">
+              <h3 class="text-sm font-bold text-white">Trainee Performance Log</h3>
+              <div id="performance-log-list" class="space-y-1.5 text-slate-300">
+                <div class="text-slate-400">No evaluated actions logged yet. Complete ECG checks, echo predictions, case steps, or OSCE stations to build your profile.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // STATE & TELEMETRY STORE
+    // =========================================================================
+    const simState = {
+      activeModule: 'anatomy',
+      score: 0,
+      ecgAttempts: 0,
+      ecgCorrect: 0,
+      criticalErrors: 0,
+      simMinutes: 0,
+      vitals: { hr: 88, sbp: 112, dbp: 68, spo2: 95, rr: 22, uop: 25, temp: 36.8 },
+      occlusionActive: false,
+      dominance: 'right',
+      selectedArtery: 'lmca',
+      logs: []
+    };
+
+    function addLog(entry, deltaScore = 0, isCriticalError = false) {
+      simState.score = Math.max(0, simState.score + deltaScore);
+      if (isCriticalError) simState.criticalErrors += 1;
+      const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      simState.logs.unshift({ stamp, entry, deltaScore, isCriticalError });
+      if (simState.logs.length > 25) simState.logs.pop();
+      renderPerformanceStats();
+      showToast(entry, isCriticalError ? 'error' : deltaScore >= 0 ? 'success' : 'warn');
+    }
+
+    function showToast(message, type = 'info') {
+      const box = document.getElementById('clinical-toast');
+      const body = document.getElementById('clinical-toast-body');
+      box.className = 'rounded-xl border p-3.5 text-xs sm:text-sm flex items-start justify-between gap-3 transition-all ';
+      if (type === 'error') {
+        box.className += 'bg-rose-950/90 border-rose-500/50 text-rose-100';
+      } else if (type === 'success') {
+        box.className += 'bg-emerald-950/90 border-emerald-500/50 text-emerald-100';
+      } else {
+        box.className += 'bg-amber-950/90 border-amber-500/50 text-amber-100';
+      }
+      body.innerHTML = message;
+      box.classList.remove('hidden');
+    }
+
+    function renderPerformanceStats() {
+      document.getElementById('hdr-score').textContent = simState.score;
+      document.getElementById('stat-crit-err').textContent = simState.criticalErrors;
+      const accText = simState.ecgAttempts > 0
+        ? `${Math.round((simState.ecgCorrect / simState.ecgAttempts) * 100)}% (${simState.ecgCorrect}/${simState.ecgAttempts})`
+        : '—';
+      document.getElementById('stat-ecg-acc').textContent = accText;
+
+      const compPct = Math.min(100, Math.round((simState.score / 120) * 100));
+      document.getElementById('sidebar-competency-pct').textContent = `${compPct}%`;
+      document.getElementById('sidebar-competency-bar').style.width = `${compPct}%`;
+
+      const logContainer = document.getElementById('performance-log-list');
+      if (simState.logs.length > 0) {
+        logContainer.innerHTML = simState.logs.map(l => `
+          <div class="flex items-center justify-between gap-2 p-2 rounded bg-slate-900 border border-slate-800">
+            <span><span class="font-mono text-[10px] text-slate-400 mr-2">${l.stamp}</span>${l.entry}</span>
+            <span class="font-mono text-xs shrink-0 ${l.isCriticalError ? 'text-rose-400' : l.deltaScore >= 0 ? 'text-emerald-400' : 'text-amber-300'}">
+              ${l.deltaScore >= 0 ? '+' + l.deltaScore : l.deltaScore} pts
+            </span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function syncHeaderVitals() {
+      document.getElementById('hdr-hr').textContent = simState.vitals.hr;
+      document.getElementById('hdr-bp').textContent = `${simState.vitals.sbp}/${simState.vitals.dbp}`;
+      document.getElementById('hdr-spo2').textContent = `${simState.vitals.spo2}%`;
+      document.getElementById('mon-hr').textContent = simState.vitals.hr;
+      document.getElementById('mon-bp').textContent = `${simState.vitals.sbp}/${simState.vitals.dbp}`;
+      document.getElementById('mon-spo2-rr').textContent = `${simState.vitals.spo2}% • ${simState.vitals.rr}/m`;
+      document.getElementById('mon-uop-temp').textContent = `${simState.vitals.uop} mL/h • ${simState.vitals.temp.toFixed(1)}°C`;
+      document.getElementById('sim-clock-display').textContent = `T +${String(simState.simMinutes).padStart(2, '0')}m`;
+    }
+
+    // =========================================================================
+    // NAVIGATION & THEME CONTROLS
+    // =========================================================================
+    function switchModule(modId) {
+      simState.activeModule = modId;
+      document.querySelectorAll('.module-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`mod-${modId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.mod === modId;
+        btn.className = 'nav-btn w-full text-left px-3 py-2.5 rounded-lg text-xs sm:text-sm font-medium flex items-center justify-between transition ' +
+          (active
+            ? 'bg-rose-600/20 text-rose-200 border border-rose-500/40'
+            : 'text-slate-300 hover:bg-slate-800/80 border border-transparent');
+      });
+
+      if (window.innerWidth < 1024) {
+        document.getElementById('module-sidebar').classList.add('hidden');
+      }
+      if (modId === 'ecg') drawMainEcg();
+      if (modId === 'reperfusion') syncHeaderVitals();
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchModule(btn.dataset.mod));
+    });
+
+    document.getElementById('mobile-nav-btn').addEventListener('click', () => {
+      document.getElementById('module-sidebar').classList.toggle('hidden');
+    });
+
+    document.getElementById('clinical-toast-close').addEventListener('click', () => {
+      document.getElementById('clinical-toast').classList.add('hidden');
+    });
+
+    document.getElementById('theme-toggle-btn').addEventListener('click', () => {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      document.getElementById('icon-sun').classList.toggle('hidden', !isDark);
+      document.getElementById('icon-moon').classList.toggle('hidden', isDark);
+      document.body.className = isDark
+        ? 'bg-slate-950 text-slate-100 transition-colors duration-200'
+        : 'bg-slate-100 text-slate-900 transition-colors duration-200';
+    });
+
+    // =========================================================================
+    // MODULE 1: CORONARY ANATOMY DATA, THREE.JS VIEWPORT & ANGIO CHECK
+    // =========================================================================
+    const arteryData = {
+      lmca: {
+        badge: 'LMCA',
+        title: 'Left Main Coronary Artery',
+        territory: 'Bifurcates into LAD and LCX (sometimes trifurcating with a ramus intermedius); supplies the vast majority of the LV myocardium.',
+        ecg: 'Often shows ST elevation in aVR (>V1) with widespread ST depression across precordial/limb leads or global subendocardial ischaemia.',
+        echo: 'Severe global/multiterritory LV dysfunction, markedly reduced LVEF, high risk of acute pulmonary oedema and cardiogenic shock.',
+        collaterals: 'Collateral recruitment from the RCA (septal/epicardial bridges) may partially buffer chronic stenosis but is frequently overwhelmed in acute occlusion.'
+      },
+      lad_prox: {
+        badge: 'PROX LAD',
+        title: 'Proximal Left Anterior Descending (Before D1 & Septal Perforators)',
+        territory: 'Supplies anterior LV wall, anteroseptal wall, apex, and high anterolateral wall via diagonal branches.',
+        ecg: 'ST elevation in V1–V4 plus I and aVL, with reciprocal ST depression in inferior leads (II, III, aVF); conduction blocks possible.',
+        echo: 'Extensive anterior, anteroseptal, and apical hypokinesia/akinesia with significant LVEF reduction.',
+        collaterals: 'Septal and epicardial collaterals from RCA or LCX branches can limit transmural extent if chronic or partially recruited.'
+      },
+      lad_mid: {
+        badge: 'MID LAD',
+        title: 'Mid Left Anterior Descending (After D1 / Involving Septals)',
+        territory: 'Supplies mid-to-distal anterior wall, anterior septum, and LV apex.',
+        ecg: 'Prominent ST elevation in V2–V4/V5 with less prominent or absent high lateral (aVL) ST elevation compared to proximal LAD occlusion.',
+        echo: 'Mid-anterior, anteroseptal, and apical wall motion abnormality.',
+        collaterals: 'Collaterals from posterior descending or diagonal/marginal vessels may support borderline apical zones.'
+      },
+      lad_dist: {
+        badge: 'DIST LAD',
+        title: 'Distal Left Anterior Descending',
+        territory: 'Supplies LV apex and distal anterior wall (may wrap around apex in wrap-around LAD).',
+        ecg: 'Localized anterior/apical ST elevation (e.g., V3–V5) often without marked inferior reciprocal changes.',
+        echo: 'Apical akinesia/dyskinesia; wrap-around LAD may also show apical inferior involvement.',
+        collaterals: 'Distal PDA collaterals frequently anastomose near the LV apex.'
+      },
+      diag: {
+        badge: 'DIAGONAL',
+        title: 'Diagonal Branches (D1 / D2)',
+        territory: 'Branch off the LAD to supply the anterolateral and high lateral LV free wall.',
+        ecg: 'ST elevation in leads I, aVL, and lateral precordial leads (V4–V6).',
+        echo: 'Anterolateral / high lateral wall hypokinesia.',
+        collaterals: 'Anastomoses with obtuse marginal branches of LCX.'
+      },
+      septal: {
+        badge: 'SEPTALS',
+        title: 'Septal Perforating Branches',
+        territory: 'Penetrate the interventricular septum; vital for bundle branches and fascicular conduction.',
+        ecg: 'Septal Q waves / ST changes in V1–V2; new RBBB or left anterior/posterior fascicular block.',
+        echo: 'Interventricular septal hypokinesia/akinesia.',
+        collaterals: 'Major septal collaterals connect LAD septal perforators with RCA PDA septal branches.'
+      },
+      lcx: {
+        badge: 'LCX',
+        title: 'Left Circumflex Artery',
+        territory: 'Courses in left AV groove; supplies lateral and inferolateral LV wall (and PDA/PLB in left-dominant circulation).',
+        ecg: 'ST elevation in lateral leads (I, aVL, V5–V6); posterior branches can cause V1–V3 ST depression and V7–V9 elevation.',
+        echo: 'Lateral / posterolateral LV wall hypokinesia; posteromedial papillary muscle ischaemia can cause MR.',
+        collaterals: 'Collaterals from RCA or LAD branches into lateral/posterolateral territory.'
+      },
+      om: {
+        badge: 'OM BRANCHES',
+        title: 'Obtuse Marginal Branches (OM1 / OM2)',
+        territory: 'Arise from LCX to supply the lateral and posterolateral LV free wall.',
+        ecg: 'ST elevation in I, aVL, V5–V6.',
+        echo: 'Lateral LV wall hypokinesia/akinesia.',
+        collaterals: 'Collaterals from diagonal or RCA posterolateral branches.'
+      },
+      rca_prox: {
+        badge: 'PROX RCA',
+        title: 'Proximal Right Coronary Artery (Before RV Marginal)',
+        territory: 'Supplies inferior LV wall, RV free wall (via acute marginal branches), and often SA/AV nodal branches.',
+        ecg: 'ST elevation in II, III, aVF (III > II) with ST elevation in V3R–V4R and V1; high risk of sinus bradycardia or AV block.',
+        echo: 'Inferior wall hypokinesia + RV dilatation/dysfunction (reduced TAPSE, D-shaped LV in short axis).',
+        collaterals: 'Septal and epicardial collaterals from LAD/LCX.'
+      },
+      rca_mid: {
+        badge: 'MID RCA',
+        title: 'Mid Right Coronary Artery',
+        territory: 'Supplies inferior LV wall and RV free wall via acute marginal branches.',
+        ecg: 'Inferior ST elevation (II, III, aVF) and potential RV lead changes.',
+        echo: 'Inferior wall hypokinesia with variable RV free wall involvement.',
+        collaterals: 'LAD septal/apical and LCX collaterals.'
+      },
+      rca_dist: {
+        badge: 'DIST RCA',
+        title: 'Distal Right Coronary Artery',
+        territory: 'Approaches the crux cordis, giving rise to PDA and PLB in right-dominant hearts.',
+        ecg: 'Inferior ST elevation (II, III, aVF) with reciprocal precordial/high-lateral ST depression.',
+        echo: 'Inferior and inferobasal wall hypokinesia.',
+        collaterals: 'LCX and LAD distal collaterals.'
+      },
+      pda: {
+        badge: 'PDA',
+        title: 'Posterior Descending Artery',
+        territory: 'Runs in posterior interventricular sulcus; supplies inferior LV wall and posterior/inferior interventricular septum.',
+        ecg: 'Inferior ST elevation in II, III, and aVF.',
+        echo: 'Inferior wall and inferior septum hypokinesia.',
+        collaterals: 'LAD septal perforators and LCX branches.'
+      },
+      plb: {
+        badge: 'PLB',
+        title: 'Posterolateral Branches',
+        territory: 'Supply posterolateral/inferolateral LV wall depending on dominance.',
+        ecg: 'Inferolateral or posterior ST changes (V7–V9 / V5–V6).',
+        echo: 'Inferolateral / posterior wall hypokinesia.',
+        collaterals: 'LCX obtuse marginals and LAD branches.'
+      },
+      sa_av_nodal: {
+        badge: 'NODAL',
+        title: 'SA Nodal & AV Nodal Branches',
+        territory: 'Supply sinoatrial node (~60% RCA, ~40% LCX) and AV node (~85–90% right-dominant RCA, ~10% LCX).',
+        ecg: 'Sinus bradycardia/arrest or first/second/third-degree AV block.',
+        echo: 'Assesses ventricular pump function and volume status during bradyarrhythmia.',
+        collaterals: 'Atrial and septal collateral anastomoses.'
+      }
+    };
+
+    const angioQuestions = [
+      {
+        prompt: 'Coronary angiography reveals 100% thrombotic occlusion of the proximal RCA prior to the acute marginal branches in a right-dominant heart. Which bedside finding warrants caution with nitrates and diuretics?',
+        options: [
+          'Right ventricular infarction with preload-dependent hypotension',
+          'Isolated apical aneurysm without RV involvement',
+          'Primary mitral valve prolapse with normal RV'
+        ],
+        correct: 0,
+        explanation: 'Proximal RCA occlusion can cause RV infarction and RV-dependent LV filling; excessive preload reduction (nitrates/diuretics/hypovolaemia) can precipitate severe hypotension.'
+      },
+      {
+        prompt: 'Angiography demonstrates a high-grade stenosis of the proximal LAD before the first diagonal (D1) and first septal (S1). Which ECG combination is classic?',
+        options: [
+          'ST elevation in V1–V4 plus I and aVL with inferior reciprocal ST depression',
+          'Isolated ST elevation in leads II, III, aVF only',
+          'Isolated ST elevation in V7–V9 with normal precordial leads'
+        ],
+        correct: 0,
+        explanation: 'Proximal LAD occlusion affects anterior, septal (V1–V4), and high lateral (I, aVL) territories, frequently producing inferior reciprocal ST depression.'
+      }
+    ];
+    let angioQIdx = 0;
+
+    function updateAnatomyPanel() {
+      const key = document.getElementById('artery-select').value;
+      simState.selectedArtery = key;
+      const d = arteryData[key];
+      const dom = document.getElementById('dominance-select').value;
+
+      document.getElementById('anat-vessel-badge').textContent = d.badge;
+      document.getElementById('anat-vessel-title').textContent = `${d.title} (${dom.toUpperCase()} Dominance)`;
+      document.getElementById('anat-territory-desc').textContent = d.territory;
+      document.getElementById('anat-ecg-info').textContent = d.ecg;
+      document.getElementById('anat-echo-info').textContent = d.echo;
+      document.getElementById('anat-collateral-info').textContent = d.collaterals;
+
+      const statusPill = document.getElementById('anat-status-pill');
+      if (simState.occlusionActive) {
+        statusPill.textContent = '100% Occluded (Ischaemia Active)';
+        statusPill.className = 'px-2 py-0.5 rounded bg-rose-500/25 text-rose-200 border border-rose-500/50 text-[11px] font-semibold critical-pulse';
+      } else {
+        statusPill.textContent = 'Patent Baseline';
+        statusPill.className = 'px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-medium';
+      }
+
+      if (window.updateThreeOcclusionVisual) {
+        window.updateThreeOcclusionVisual(key, simState.occlusionActive);
+      }
+    }
+
+    function renderAngioQuestion() {
+      const q = angioQuestions[angioQIdx % angioQuestions.length];
+      document.getElementById('angio-q-prompt').textContent = q.prompt;
+      const opts = document.getElementById('angio-q-options');
+      const fb = document.getElementById('angio-q-feedback');
+      fb.classList.add('hidden');
+      opts.innerHTML = '';
+
+      q.options.forEach((optText, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left p-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 transition';
+        btn.textContent = optText;
+        btn.addEventListener('click', () => {
+          fb.classList.remove('hidden');
+          if (idx === q.correct) {
+            fb.className = 'text-xs p-2.5 rounded-lg border bg-emerald-950/80 border-emerald-500/40 text-emerald-100';
+            fb.textContent = 'Correct: ' + q.explanation;
+            addLog('Completed coronary territory correlation check accurately', 10, false);
+          } else {
+            fb.className = 'text-xs p-2.5 rounded-lg border bg-rose-950/80 border-rose-500/40 text-rose-100';
+            fb.textContent = 'Review: ' + q.explanation;
+            addLog('Missed coronary territory correlation check', -5, false);
+          }
+        });
+        opts.appendChild(btn);
+      });
+    }
+
+    // Three.js 3D Heart & Coronary Tree Setup
+    function initThreeHeart() {
+      const container = document.getElementById('three-heart-container');
+      const fallback = document.getElementById('webgl-fallback');
+      try {
+        if (!window.THREE) throw new Error('THREE missing');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x060913);
+
+        const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+        camera.position.set(0, 0.4, 5.2);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        container.innerHTML = '';
+        container.appendChild(renderer.domElement);
+
+        const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+        scene.add(ambient);
+        const dirLight = new THREE.DirectionalLight(0xffedd5, 1.1);
+        dirLight.position.set(3, 4, 5);
+        scene.add(dirLight);
+
+        const heartGroup = new THREE.Group();
+        // Stylized ventricular myocardium body
+        const lvMat = new THREE.MeshStandardMaterial({ color: 0x9f2b3b, roughness: 0.45, metalness: 0.1 });
+        const lvMesh = new THREE.Mesh(new THREE.SphereGeometry(1.25, 32, 24), lvMat);
+        lvMesh.scale.set(0.95, 1.25, 0.9);
+        lvMesh.position.set(0.1, -0.15, 0);
+        heartGroup.add(lvMesh);
+
+        const rvMat = new THREE.MeshStandardMaterial({ color: 0xb83b4c, roughness: 0.5, metalness: 0.1 });
+        const rvMesh = new THREE.Mesh(new THREE.SphereGeometry(0.92, 24, 20), rvMat);
+        rvMesh.scale.set(0.95, 1.05, 0.75);
+        rvMesh.position.set(-0.55, -0.1, 0.55);
+        heartGroup.add(rvMesh);
+
+        // Coronary vessel curves
+        const vesselMatDefault = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0x451a03, roughness: 0.3 });
+        const vesselMatOccluded = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, roughness: 0.2 });
+
+        const paths = {
+          lmca: [new THREE.Vector3(0.05, 0.95, 0.75), new THREE.Vector3(0.15, 0.85, 0.92)],
+          lad: [new THREE.Vector3(0.15, 0.85, 0.92), new THREE.Vector3(0.1, 0.15, 1.12), new THREE.Vector3(0.0, -0.85, 0.85), new THREE.Vector3(-0.05, -1.55, 0.1)],
+          lcx: [new THREE.Vector3(0.15, 0.85, 0.92), new THREE.Vector3(0.85, 0.65, 0.55), new THREE.Vector3(1.15, 0.1, -0.35)],
+          rca: [new THREE.Vector3(-0.35, 0.85, 0.82), new THREE.Vector3(-1.05, 0.45, 0.55), new THREE.Vector3(-1.05, -0.25, -0.45), new THREE.Vector3(-0.1, -1.25, -0.75)]
+        };
+
+        const vesselMeshes = {};
+        Object.entries(paths).forEach(([k, pts]) => {
+          const curve = new THREE.CatmullRomCurve3(pts);
+          const geo = new THREE.TubeGeometry(curve, 28, 0.045, 10, false);
+          const mesh = new THREE.Mesh(geo, vesselMatDefault.clone());
+          heartGroup.add(mesh);
+          vesselMeshes[k] = mesh;
+        });
+
+        scene.add(heartGroup);
+
+        window.updateThreeOcclusionVisual = (arteryKey, occluded) => {
+          Object.values(vesselMeshes).forEach(m => {
+            m.material.color.setHex(0xf97316);
+            m.scale.set(1, 1, 1);
+          });
+          lvMesh.material.color.setHex(0x9f2b3b);
+          rvMesh.material.color.setHex(0xb83b4c);
+
+          let targetKey = 'lad';
+          if (arteryKey.includes('lcx') || arteryKey === 'om') targetKey = 'lcx';
+          else if (arteryKey.includes('rca') || arteryKey === 'pda' || arteryKey === 'plb' || arteryKey === 'sa_av_nodal') targetKey = 'rca';
+          else if (arteryKey === 'lmca') targetKey = 'lmca';
+
+          if (vesselMeshes[targetKey]) {
+            vesselMeshes[targetKey].material.color.setHex(occluded ? 0xff2e4c : 0x38bdf8);
+            vesselMeshes[targetKey].scale.set(1.25, 1.25, 1.25);
+          }
+
+          if (occluded) {
+            if (targetKey === 'rca' || arteryKey === 'rca_prox') {
+              rvMesh.material.color.setHex(0xd97706);
+              lvMesh.material.color.setHex(0x7f1d1d);
+            } else {
+              lvMesh.material.color.setHex(0xbe123c);
+            }
+          }
+        };
+
+        // Mouse drag & wheel zoom
+        let isDragging = false;
+        let prevX = 0;
+        let prevY = 0;
+        renderer.domElement.addEventListener('mousedown', e => {
+          isDragging = true;
+          prevX = e.clientX;
+          prevY = e.clientY;
+        });
+        window.addEventListener('mouseup', () => { isDragging = false; });
+        window.addEventListener('mousemove', e => {
+          if (!isDragging) return;
+          const dx = e.clientX - prevX;
+          const dy = e.clientY - prevY;
+          heartGroup.rotation.y += dx * 0.01;
+          heartGroup.rotation.x += dy * 0.01;
+          prevX = e.clientX;
+          prevY = e.clientY;
+        });
+        renderer.domElement.addEventListener('wheel', e => {
+          e.preventDefault();
+          camera.position.z = Math.min(8.5, Math.max(2.8, camera.position.z + e.deltaY * 0.003));
+        }, { passive: false });
+
+        // Touch rotation support
+        let touchX = 0;
+        let touchY = 0;
+        renderer.domElement.addEventListener('touchstart', e => {
+          if (e.touches.length === 1) {
+            touchX = e.touches[0].clientX;
+            touchY = e.touches[0].clientY;
+          }
+        }, { passive: true });
+        renderer.domElement.addEventListener('touchmove', e => {
+          if (e.touches.length === 1) {
+            const dx = e.touches[0].clientX - touchX;
+            const dy = e.touches[0].clientY - touchY;
+            heartGroup.rotation.y += dx * 0.012;
+            heartGroup.rotation.x += dy * 0.012;
+            touchX = e.touches[0].clientX;
+            touchY = e.touches[0].clientY;
+          }
+        }, { passive: true });
+
+        window.addEventListener('resize', () => {
+          if (!container.clientWidth || !container.clientHeight) return;
+          camera.aspect = container.clientWidth / container.clientHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        window.onload = function () {
+          function animate() {
+            requestAnimationFrame(animate);
+            if (!isDragging) {
+              heartGroup.rotation.y += 0.004;
+            }
+            renderer.render(scene, camera);
+          }
+          animate();
+        };
+      } catch (err) {
+        fallback.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('artery-select').addEventListener('change', updateAnatomyPanel);
+    document.getElementById('dominance-select').addEventListener('change', updateAnatomyPanel);
+    document.getElementById('toggle-occlusion-btn').addEventListener('click', () => {
+      simState.occlusionActive = !simState.occlusionActive;
+      document.getElementById('toggle-occlusion-btn').textContent = simState.occlusionActive
+        ? 'Restore Patent Flow'
+        : 'Simulate 100% Acute Occlusion';
+      updateAnatomyPanel();
+    });
+    document.getElementById('next-angio-q-btn').addEventListener('click', () => {
+      angioQIdx += 1;
+      renderAngioQuestion();
+    });
+
+    // =========================================================================
+    // MODULE 2: 12-LEAD ECG SIMULATOR, TERRITORY MAP & EVALUATION
+    // =========================================================================
+    const ecgPresets = {
+      prox_lad: {
+        label: 'Proximal LAD STEMI',
+        steLeads: ['V1', 'V2', 'V3', 'V4', 'I', 'aVL'],
+        depLeads: ['II', 'III', 'aVF'],
+        territory: 'anterior',
+        culprit: 'prox_lad',
+        comp: 'cardiogenic_shock_lvhf',
+        action: 'emergent_reperfusion',
+        note: 'ST elevation across V1–V4 and high lateral I/aVL with inferior reciprocal depression—consistent with proximal LAD occlusion.'
+      },
+      inf_rv: {
+        label: 'Inferior + RV STEMI',
+        steLeads: ['II', 'III', 'aVF', 'V1'],
+        depLeads: ['I', 'aVL', 'V2'],
+        territory: 'inferior_rv',
+        culprit: 'prox_rca',
+        comp: 'rv_shock_avb',
+        action: 'rv_leads_volume_care',
+        note: 'Inferior ST elevation (lead III > II) with V1 ST elevation; obtain V3R–V4R right-sided leads and watch for RV hypotension or AV block.'
+      },
+      post_mi: {
+        label: 'Posterior MI Pattern',
+        steLeads: [],
+        depLeads: ['V1', 'V2', 'V3'],
+        territory: 'posterior',
+        culprit: 'lcx_pda',
+        comp: 'mr_lateral',
+        action: 'post_leads_reperfusion',
+        note: 'Anterior ST depression in V1–V3 with tall R waves—confirm posterior STEMI with V7–V9 leads and treat as acute coronary occlusion.'
+      },
+      wellens: {
+        label: 'Wellens Syndrome Pattern',
+        steLeads: [],
+        depLeads: [],
+        tInvLeads: ['V2', 'V3', 'V4'],
+        territory: 'pre_infarction_lad',
+        culprit: 'lad_critical',
+        comp: 'imminent_anterior_mi',
+        action: 'urgent_angio_no_stress',
+        note: 'Deep/biphasic T-wave inversions in V2–V3 in a patient with recent/resolving angina—high risk of extensive anterior MI; avoid stress testing.'
+      },
+      de_winter: {
+        label: 'De Winter Pattern',
+        steLeads: [],
+        depLeads: ['V2', 'V3', 'V4'],
+        territory: 'pre_infarction_lad',
+        culprit: 'lad_critical',
+        comp: 'imminent_anterior_mi',
+        action: 'emergent_reperfusion',
+        note: 'J-point depression upsloping into tall symmetrical T waves in precordial leads—acute LAD occlusion equivalent.'
+      },
+      lmca_avr: {
+        label: 'LMCA / Diffuse Ischaemia',
+        steLeads: ['aVR'],
+        depLeads: ['I', 'II', 'V3', 'V4', 'V5', 'V6'],
+        territory: 'lmca_multivessel',
+        culprit: 'lmca',
+        comp: 'global_haemodynamic_collapse',
+        action: 'icu_haemodynamic_angio',
+        note: 'Lead aVR ST elevation with widespread multilead ST depression—evaluate urgently for left main or severe multivessel ischaemia.'
+      },
+      lbbb_acs: {
+        label: 'LBBB + Concordant STE',
+        steLeads: ['V2', 'V3', 'V4'],
+        depLeads: [],
+        territory: 'anterior',
+        culprit: 'prox_lad',
+        comp: 'cardiogenic_shock_lvhf',
+        action: 'emergent_reperfusion',
+        note: 'Concordant ST elevation in positive-QRS precordial leads supports acute occlusion despite underlying LBBB/conduction delay.'
+      },
+      normal_hyperacute: {
+        label: 'Hyperacute T Waves',
+        steLeads: ['V2', 'V3', 'V4'],
+        depLeads: [],
+        territory: 'anterior',
+        culprit: 'prox_lad',
+        comp: 'cardiogenic_shock_lvhf',
+        action: 'emergent_reperfusion',
+        note: 'Broad, tall hyperacute T waves with early ST shift—earliest phase of acute transmural ischaemia; repeat ECG promptly.'
+      }
+    };
+
+    const leadOrder = ['I', 'aVR', 'V1', 'V4', 'II', 'aVL', 'V2', 'V5', 'III', 'aVF', 'V3', 'V6'];
+
+    function drawSingleBeatPath(ctx, xStart, yBase, beatWidth, stShiftMm, isDepressed, isTInv) {
+      const pxPerMm = 3.2;
+      const stPx = (isDepressed ? -Math.abs(stShiftMm) : stShiftMm) * pxPerMm;
+      ctx.beginPath();
+      ctx.moveTo(xStart, yBase);
+      // P wave
+      ctx.lineTo(xStart + beatWidth * 0.12, yBase);
+      ctx.quadraticCurveTo(xStart + beatWidth * 0.17, yBase - 6, xStart + beatWidth * 0.22, yBase);
+      // PR segment
+      ctx.lineTo(xStart + beatWidth * 0.30, yBase);
+      // QRS complex
+      ctx.lineTo(xStart + beatWidth * 0.33, yBase + 4);
+      ctx.lineTo(xStart + beatWidth * 0.37, yBase - 24);
+      ctx.lineTo(xStart + beatWidth * 0.41, yBase + 9);
+      ctx.lineTo(xStart + beatWidth * 0.44, yBase + stPx);
+      // ST segment + T wave
+      const tPeak = isTInv ? yBase + 13 : yBase - 13 + stPx * 0.4;
+      ctx.lineTo(xStart + beatWidth * 0.56, yBase + stPx);
+      ctx.quadraticCurveTo(xStart + beatWidth * 0.66, tPeak, xStart + beatWidth * 0.76, yBase);
+      ctx.lineTo(xStart + beatWidth, yBase);
+      ctx.stroke();
+    }
+
+    function drawEcgOnCanvas(canvasId, hr, stVal, presetKey, stageKey) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      canvas.width = rect.width;
+      canvas.height = rect.height;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const preset = ecgPresets[presetKey] || ecgPresets.prox_lad;
+      const cols = 4;
+      const rows = 3;
+      const cellW = canvas.width / cols;
+      const cellH = canvas.height / rows;
+      const stageScale = stageKey === 'hyperacute' ? 0.65 : stageKey === 'chronic' ? 0.25 : 1.0;
+
+      leadOrder.forEach((lead, idx) => {
+        const c = idx % cols;
+        const r = Math.floor(idx / cols);
+        const x0 = c * cellW + 8;
+        const y0 = r * cellH + cellH * 0.58;
+
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+        ctx.strokeRect(c * cellW + 2, r * cellH + 2, cellW - 4, cellH - 4);
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 11px "JetBrains Mono", monospace';
+        ctx.fillText(lead, c * cellW + 8, r * cellH + 15);
+
+        const isSte = preset.steLeads.includes(lead);
+        const isDep = preset.depLeads.includes(lead);
+        const isTInv = preset.tInvLeads && preset.tInvLeads.includes(lead);
+
+        let localShift = 0;
+        let localDep = false;
+        if (isSte) {
+          localShift = Math.abs(stVal) * stageScale;
+        } else if (isDep) {
+          localShift = Math.max(1.2, Math.abs(stVal) * 0.55 * stageScale);
+          localDep = true;
+        }
+
+        ctx.strokeStyle = isSte ? '#f87171' : isDep ? '#fbbf24' : '#34d399';
+        ctx.lineWidth = 1.8;
+
+        const beatW = Math.max(36, Math.min(66, (cellW - 18) * (75 / Math.max(45, hr))));
+        let curX = x0;
+        let beats = 0;
+        while (curX + beatW < (c + 1) * cellW - 4 && beats < 3) {
+          drawSingleBeatPath(ctx, curX, y0, beatW, localShift, localDep, isTInv);
+          curX += beatW;
+          beats += 1;
+        }
+      });
+    }
+
+    function drawMainEcg() {
+      const hr = Number(document.getElementById('ecg-hr-slider').value);
+      const st = Number(document.getElementById('ecg-st-slider').value);
+      const preset = document.getElementById('ecg-preset-select').value;
+      const stage = document.getElementById('ecg-stage-select').value;
+      document.getElementById('ecg-hr-val').textContent = hr;
+      document.getElementById('ecg-st-val').textContent = (st >= 0 ? '+' : '') + st.toFixed(1);
+      document.getElementById('ecg-rhythm-readout').textContent =
+        `HR ${hr} bpm • ${hr > 100 ? 'Sinus Tachycardia' : hr < 60 ? 'Bradycardia / Conduction Alert' : 'Sinus Rhythm'} • ${ecgPresets[preset].label}`;
+      document.getElementById('ecg-lead-inspector').textContent = ecgPresets[preset].note;
+      drawEcgOnCanvas('ecg-canvas', hr, st, preset, stage);
+    }
+
+    ['ecg-preset-select', 'ecg-hr-slider', 'ecg-st-slider', 'ecg-stage-select'].forEach(id => {
+      document.getElementById(id).addEventListener('input', drawMainEcg);
+      document.getElementById(id).addEventListener('change', drawMainEcg);
+    });
+
+    document.getElementById('submit-ecg-eval-btn').addEventListener('click', () => {
+      const presetKey = document.getElementById('ecg-preset-select').value;
+      const p = ecgPresets[presetKey];
+      const tAns = document.getElementById('ans-ecg-territory').value;
+      const cAns = document.getElementById('ans-ecg-culprit').value;
+      const compAns = document.getElementById('ans-ecg-comp').value;
+      const actAns = document.getElementById('ans-ecg-action').value;
+
+      if (!tAns || !cAns || !compAns || !actAns) {
+        showToast('Please select all four ECG interpretation fields (territory, culprit, complication risk, and next action).', 'warn');
+        return;
+      }
+
+      simState.ecgAttempts += 1;
+      let points = 0;
+      if (tAns === p.territory) points += 5;
+      if (cAns === p.culprit) points += 5;
+      if (compAns === p.comp) points += 5;
+      if (actAns === p.action) points += 5;
+
+      const passed = points >= 15;
+      if (passed) simState.ecgCorrect += 1;
+
+      const fb = document.getElementById('ecg-eval-feedback');
+      fb.classList.remove('hidden');
+      fb.className = 'rounded-lg p-3 text-xs border leading-relaxed ' +
+        (passed
+          ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-100'
+          : 'bg-amber-950/80 border-amber-500/40 text-amber-100');
+      fb.innerHTML = `<strong>Score: ${points}/20</strong> — ${p.note} Recommended action: <em>${p.action.replace(/_/g, ' ')}</em>.`;
+      addLog(`ECG Eval (${p.label}): scored ${points}/20`, passed ? 15 : 5, false);
+    });
+
+    // ECG Sub-tabs & Lead Territory Details
+    const leadDetails = {
+      inferior: '<strong>Leads II, III, aVF (Inferior Territory):</strong> Most commonly supplied by the Right Coronary Artery (~80–85%) or Left Circumflex (~15–20%). Always inspect lead III vs. II and check right-sided (V3R–V4R) and posterior (V7–V9) leads.',
+      anterior: '<strong>Leads V1–V4 (Septal & Anterior Territory):</strong> Supplied by the Left Anterior Descending (LAD) artery. Proximal occlusion threatens extensive LV anterior/septal myocardium and pump function.',
+      lateral: '<strong>Leads I, aVL, V5–V6 (Lateral / Anterolateral Territory):</strong> Supplied by the Left Circumflex (LCX) or LAD diagonal branches; high lateral (I, aVL) often reflects D1 or high LCX/OM involvement.',
+      posterior: '<strong>Leads V7–V9 (Posterior / Inferobasal Territory):</strong> Supplied by LCX or right-dominant RCA; look for reciprocal ST depression and tall R waves in V1–V3 on standard 12-lead ECG.',
+      rv: '<strong>Leads V3R–V4R (Right Ventricular Territory):</strong> ST elevation &ge;0.5–1 mm (especially V4R) indicates RV infarction typically from proximal RCA occlusion; avoid excessive preload reduction.'
+    };
+
+    document.querySelectorAll('.ecg-sub-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const sub = btn.dataset.ecgSub;
+        document.querySelectorAll('.ecg-sub-btn').forEach(b => {
+          b.className = b === btn
+            ? 'ecg-sub-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white'
+            : 'ecg-sub-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700';
+        });
+        document.getElementById('ecg-sub-sim').classList.toggle('hidden', sub !== 'sim');
+        document.getElementById('ecg-sub-map').classList.toggle('hidden', sub !== 'map');
+        document.getElementById('ecg-sub-patterns').classList.toggle('hidden', sub !== 'patterns');
+        if (sub === 'map') {
+          document.getElementById('lead-map-detail').innerHTML = leadDetails.inferior;
+        }
+      });
+    });
+
+    document.querySelectorAll('.lead-map-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const g = btn.dataset.leadGroup;
+        document.getElementById('lead-map-detail').innerHTML = leadDetails[g] || '';
+      });
+    });
+
+    // =========================================================================
+    // MODULE 3: 17-SEGMENT LV BULLSEYE & ECHOCARDIOGRAPHY CORRELATION
+    // =========================================================================
+    const lv17Segments = [
+      { id: 1, name: '1. Basal Anterior', ring: 'basal', startDeg: -15, spanDeg: 60, artery: 'LAD', color: '#f43f5e' },
+      { id: 2, name: '2. Basal Anteroseptal', ring: 'basal', startDeg: 45, spanDeg: 60, artery: 'LAD', color: '#f43f5e' },
+      { id: 3, name: '3. Basal Inferoseptal', ring: 'basal', startDeg: 105, spanDeg: 60, artery: 'RCA', color: '#fbbf24' },
+      { id: 4, name: '4. Basal Inferior', ring: 'basal', startDeg: 165, spanDeg: 60, artery: 'RCA', color: '#fbbf24' },
+      { id: 5, name: '5. Basal Inferolateral', ring: 'basal', startDeg: 225, spanDeg: 60, artery: 'LCX', color: '#22d3ee' },
+      { id: 6, name: '6. Basal Anterolateral', ring: 'basal', startDeg: 285, spanDeg: 60, artery: 'LCX', color: '#22d3ee' },
+
+      { id: 7, name: '7. Mid Anterior', ring: 'mid', startDeg: -15, spanDeg: 60, artery: 'LAD', color: '#e11d48' },
+      { id: 8, name: '8. Mid Anteroseptal', ring: 'mid', startDeg: 45, spanDeg: 60, artery: 'LAD', color: '#e11d48' },
+      { id: 9, name: '9. Mid Inferoseptal', ring: 'mid', startDeg: 105, spanDeg: 60, artery: 'RCA', color: '#f59e0b' },
+      { id: 10, name: '10. Mid Inferior', ring: 'mid', startDeg: 165, spanDeg: 60, artery: 'RCA', color: '#f59e0b' },
+      { id: 11, name: '11. Mid Inferolateral', ring: 'mid', startDeg: 225, spanDeg: 60, artery: 'LCX', color: '#06b6d4' },
+      { id: 12, name: '12. Mid Anterolateral', ring: 'mid', startDeg: 285, spanDeg: 60, artery: 'LCX', color: '#06b6d4' },
+
+      { id: 13, name: '13. Apical Anterior', ring: 'apical', startDeg: -10, spanDeg: 72, artery: 'LAD', color: '#be123c' },
+      { id: 14, name: '14. Apical Septal', ring: 'apical', startDeg: 62, spanDeg: 72, artery: 'LAD', color: '#be123c' },
+      { id: 15, name: '15. Apical Inferior', ring: 'apical', startDeg: 134, spanDeg: 72, artery: 'RCA', color: '#d97706' },
+      { id: 16, name: '16. Apical Lateral', ring: 'apical', startDeg: 206, spanDeg: 72, artery: 'LCX', color: '#0891b2' },
+      { id: 17, name: '17. Apex', ring: 'apex', startDeg: 0, spanDeg: 360, artery: 'LAD/LCX/RCA', color: '#9f1239' }
+    ];
+
+    function polarToCartesian(cx, cy, r, angleDeg) {
+      const rad = (angleDeg - 90) * (Math.PI / 180);
+      return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+    }
+
+    function describeAnnularSector(cx, cy, rIn, rOut, startDeg, endDeg) {
+      const p1 = polarToCartesian(cx, cy, rOut, startDeg);
+      const p2 = polarToCartesian(cx, cy, rOut, endDeg);
+      const p3 = polarToCartesian(cx, cy, rIn, endDeg);
+      const p4 = polarToCartesian(cx, cy, rIn, startDeg);
+      const largeArc = (endDeg - startDeg) > 180 ? 1 : 0;
+      return [
+        `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`,
+        `A ${rOut} ${rOut} 0 ${largeArc} 1 ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,
+        `L ${p3.x.toFixed(1)} ${p3.y.toFixed(1)}`,
+        `A ${rIn} ${rIn} 0 ${largeArc} 0 ${p4.x.toFixed(1)} ${p4.y.toFixed(1)}`,
+        'Z'
+      ].join(' ');
+    }
+
+    function renderBullseye() {
+      const svg = document.getElementById('bullseye-svg');
+      const cx = 160;
+      const cy = 160;
+      const radii = {
+        basal: [106, 144],
+        mid: [68, 106],
+        apical: [32, 68],
+        apex: [0, 32]
+      };
+
+      let html = '';
+      lv17Segments.forEach(seg => {
+        if (seg.ring === 'apex') {
+          html += `<circle cx="${cx}" cy="${cy}" r="32" fill="${seg.color}" fill-opacity="0.72" stroke="#0f172a" stroke-width="2" class="bullseye-seg" data-seg-id="${seg.id}" />`;
+          html += `<text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold" pointer-events="none">17</text>`;
+        } else {
+          const [rIn, rOut] = radii[seg.ring];
+          const d = describeAnnularSector(cx, cy, rIn, rOut, seg.startDeg, seg.startDeg + seg.spanDeg);
+          const midDeg = seg.startDeg + seg.spanDeg / 2;
+          const lp = polarToCartesian(cx, cy, (rIn + rOut) / 2, midDeg);
+          html += `<path d="${d}" fill="${seg.color}" fill-opacity="0.62" stroke="#0f172a" stroke-width="2" class="bullseye-seg" data-seg-id="${seg.id}" />`;
+          html += `<text x="${lp.x.toFixed(1)}" y="${(lp.y + 4).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="10" font-weight="700" pointer-events="none">${seg.id}</text>`;
+        }
+      });
+
+      svg.innerHTML = html;
+      svg.querySelectorAll('.bullseye-seg').forEach(el => {
+        el.addEventListener('click', () => {
+          const id = Number(el.dataset.segId);
+          const s = lv17Segments.find(x => x.id === id);
+          if (s) {
+            showToast(`<strong>LV Segment ${s.name}</strong> — Typical territory: <strong>${s.artery}</strong>. Correlate with 12-lead ECG and bedside TTE.`, 'info');
+          }
+        });
+      });
+    }
+
+    const echoViews = {
+      plax: {
+        title: 'Parasternal Long-Axis (PLAX)',
+        summary: 'Displays anteroseptum and inferolateral LV walls, LV outflow tract, aortic/mitral valves, and left atrium.',
+        hemo: 'Assesses global LV contractility, LVOT systolic anterior motion (SAM), and pericardial space.',
+        mech: 'SAM with posterior MR jet in LVOTO/Takotsubo; pericardial fluid anterior to descending aorta.'
+      },
+      psax: {
+        title: 'Parasternal Short-Axis (PSAX — Mid / Apical)',
+        summary: 'Circular cross-section of LV showing anterior, anteroseptal, inferior, and lateral walls simultaneously plus RV D-shaping.',
+        hemo: 'Septal flattening ("D-shaped LV") in diastole/systole signals RV volume or pressure overload (RV MI or PE).',
+        mech: 'Focal wall akinesia/thinning or pseudoaneurysm neck.'
+      },
+      a4c: {
+        title: 'Apical 4-Chamber (A4C)',
+        summary: 'Visualizes septum, lateral wall, apex, mitral and tricuspid annuli, and both ventricles/atria.',
+        hemo: 'Biplane/single-plane LVEF, RV size vs. LV size, and tricuspid annular plane systolic excursion (TAPSE).',
+        mech: 'Apical ballooning/akinesia, severe MR, or right-to-left/left-to-right flow across interventricular septum.'
+      },
+      a2c: {
+        title: 'Apical 2-Chamber (A2C)',
+        summary: 'Highlights anterior and inferior LV walls and the apex.',
+        hemo: 'Evaluates LAD (anterior) vs. RCA/LCX (inferior) segmental wall thickening.',
+        mech: 'Apical thrombus (often best seen with agitated saline/ultrasound contrast in apical akinesia).'
+      },
+      a3c: {
+        title: 'Apical 3-Chamber (A3C / Apical LAX)',
+        summary: 'Shows anteroseptal and inferolateral walls along with LVOT and aortic/mitral valves.',
+        hemo: 'CW/PW Doppler across LVOT to detect dynamic obstruction gradient and MR severity.',
+        mech: 'Posteromedial papillary muscle rupture / prolapse with severe eccentric MR.'
+      },
+      subcostal: {
+        title: 'Subcostal View (IVC & Pericardium)',
+        summary: 'Essential critical care window when parasternal/apical windows are limited (e.g., mechanical ventilation).',
+        hemo: 'IVC diameter and inspiratory collapsibility estimate right atrial pressure/volume status.',
+        mech: 'Pericardial effusion with RA/RV diastolic collapse in cardiac tamponade.'
+      },
+      rv_focused: {
+        title: 'RV-Focused View',
+        summary: 'Dedicated view maximizing RV free wall length and apex to quantify RV longitudinal function.',
+        hemo: 'RV free wall hypokinesia/akinesia and reduced TAPSE (<17 mm) in RV infarction or massive PE.',
+        mech: 'RV dilatation and dysfunction driving systemic venous congestion and low output.'
+      }
+    };
+
+    document.getElementById('echo-view-select').addEventListener('change', e => {
+      const v = echoViews[e.target.value];
+      document.getElementById('echo-view-title').textContent = v.title;
+      document.getElementById('echo-view-summary').textContent = v.summary;
+      document.getElementById('echo-view-hemo').textContent = v.hemo;
+      document.getElementById('echo-view-mech').textContent = v.mech;
+    });
+
+    const echoCases = [
+      {
+        title: 'Echo Case 1: Anterior STEMI with Acute Dyspnoea',
+        desc: '63-year-old male with ST elevation V1–V5, BP 96/62 mmHg, bibasilar rales.',
+        answer: 'ant_septal_akinesia',
+        view: 'a4c',
+        explain: 'Anteroseptal and apical akinesia (LV segments 7, 8, 13, 14, 17) with reduced LVEF corresponds to acute LAD territory ischaemia.'
+      },
+      {
+        title: 'Echo Case 2: Inferior STEMI with Hypotension & Clear Lungs',
+        desc: '58-year-old male with STE in II, III, aVF and V4R, JVD present, lungs clear, BP 84/52 mmHg.',
+        answer: 'rv_dilatation_inf',
+        view: 'rv_focused',
+        explain: 'Inferior hypokinesia paired with RV dilatation/dysfunction reflects proximal RCA occlusion involving the right ventricle.'
+      },
+      {
+        title: 'Echo Case 3: Subacute Inferior/Lateral MI with Flash Pulmonary Oedema',
+        desc: '67-year-old female day 4 post-inferior MI develops sudden respiratory distress and a loud systolic murmur.',
+        answer: 'pap_muscle_mr',
+        view: 'a3c',
+        explain: 'Posteromedial papillary muscle (single blood supply, typically PDA/RCA) rupture causes acute severe MR and flash pulmonary oedema.'
+      }
+    ];
+    let echoCaseIdx = 0;
+
+    function loadEchoCase() {
+      const c = echoCases[echoCaseIdx % echoCases.length];
+      document.getElementById('echo-case-title').textContent = c.title;
+      document.getElementById('echo-case-desc').textContent = c.desc;
+      document.getElementById('echo-challenge-result').classList.add('hidden');
+    }
+
+    document.getElementById('echo-next-case-btn').addEventListener('click', () => {
+      echoCaseIdx += 1;
+      loadEchoCase();
+    });
+
+    document.getElementById('echo-check-btn').addEventListener('click', () => {
+      const sel = document.getElementById('echo-pred-select').value;
+      if (!sel) {
+        showToast('Select a predicted echocardiographic abnormality first.', 'warn');
+        return;
+      }
+      const c = echoCases[echoCaseIdx % echoCases.length];
+      document.getElementById('echo-view-select').value = c.view;
+      document.getElementById('echo-view-select').dispatchEvent(new Event('change'));
+
+      const res = document.getElementById('echo-challenge-result');
+      res.classList.remove('hidden');
+      const ok = sel === c.answer;
+      res.className = 'p-3 rounded-lg border text-xs leading-relaxed ' +
+        (ok ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-100' : 'bg-rose-950/80 border-rose-500/40 text-rose-100');
+      res.textContent = (ok ? 'Matched: ' : 'Mismatch — ') + c.explain;
+      addLog(`ECG–Echo correlation (${c.title}): ${ok ? 'correct' : 'reviewed'}`, ok ? 15 : 0, false);
+    });
+
+    // =========================================================================
+    // MODULE 4: ACS CLASSIFICATION, MIMICS & TAKOTSUBO
+    // =========================================================================
+    const m4Entries = [
+      { cat: 'STEMI', name: 'Anterior / Extensive Anterior STEMI', clinical: 'Substernal chest pain, diaphoresis, high risk of LV failure/shock.', ecg: 'ST elevation V1–V4 (+/- I, aVL)', echo: 'Anterior/septal/apical RWMA; reduced LVEF', bio: 'Rising hs-cTn; BNP/lactate if HF/shock' },
+      { cat: 'STEMI', name: 'Inferior & RV STEMI', clinical: 'Inferior pain; RV involvement may cause JVD, clear lungs, hypotension.', ecg: 'STE II, III, aVF; check V3R–V4R & V7–V9', echo: 'Inferior RWMA +/- RV dilation/dysfunction', bio: 'Rising hs-cTn' },
+      { cat: 'NSTEMI', name: 'Type 1 vs. Type 2 MI & MINOCA', clinical: 'Type 1: plaque rupture/erosion/thrombus. Type 2: supply-demand mismatch (anaemia, arrhythmia, hypotension). MINOCA: non-obstructive coronaries.', ecg: 'ST depression, T-wave inversion, or transient changes', echo: 'Focal RWMA or normal/preserved EF', bio: 'hs-cTn rise/fall; CMR key in MINOCA' },
+      { cat: 'Special', name: 'SCAD, Coronary Vasospasm & Embolism', clinical: 'SCAD: younger females/peripartum. Vasospasm: rest/nocturnal angina. Embolism: AF/endocarditis/prosthetic valve.', ecg: 'Focal/regional STE or transient shifts', echo: 'Regional RWMA matching territory', bio: 'hs-cTn elevation; intracoronary imaging/CMR as indicated' },
+      { cat: 'Mimics', name: 'Acute Pericarditis & Myocarditis', clinical: 'Pleuritic/positional chest pain, friction rub (pericarditis); viral prodrome/HF (myocarditis).', ecg: 'Diffuse concave STE & PR depression (pericarditis); diffuse ST-T/arrhythmias (myocarditis)', echo: 'Effusion (pericarditis); global/regional dysfunction (myocarditis)', bio: 'Elevated CRP; hs-cTn often markedly high in myocarditis' },
+      { cat: 'Mimics', name: 'Aortic Dissection & Pulmonary Embolism', clinical: 'Tearing back/interscapular pain + pulse/BP differential (dissection); acute dyspnoea/hypoxaemia (PE).', ecg: 'Normal, non-specific, or S1Q3T3 / V1–V3 T-inv in PE', echo: 'Aortic flap/AR (dissection); RV strain/McConnell sign (PE)', bio: 'D-dimer/CTPA for PE; urgent CTA aorta for dissection' },
+      { cat: 'Mimics', name: 'Hyperkalaemia & Early Repolarisation', clinical: 'Renal failure/K+ retention (hyperkalaemia); benign athletic/young baseline (early repolarisation).', ecg: 'Peaked T waves, wide QRS/sine wave (hyperK); J-point notch + concave ST with upward T (ER)', echo: 'Usually preserved wall motion unless severe arrhythmia/shock', bio: 'Serum K+ & renal panel' }
+    ];
+
+    function renderM4Matrix() {
+      const cat = document.getElementById('m4-category-filter').value;
+      const q = document.getElementById('m4-search-input').value.trim().toLowerCase();
+      const container = document.getElementById('m4-matrix-cards');
+
+      const filtered = m4Entries.filter(item => {
+        const matchCat = cat === 'all' || item.cat === cat;
+        const matchQ = !q || JSON.stringify(item).toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      container.innerHTML = filtered.map(item => `
+        <div class="rounded-xl bg-slate-950 border border-slate-800 p-3.5 space-y-1.5 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-white">${item.name}</span>
+            <span class="px-2 py-0.5 rounded font-mono text-[10px] bg-purple-500/20 text-purple-300 border border-purple-500/30">${item.cat}</span>
+          </div>
+          <p class="text-slate-300"><strong class="text-slate-100">Clinical:</strong> ${item.clinical}</p>
+          <p class="text-slate-300"><strong class="text-cyan-300">ECG:</strong> ${item.ecg}</p>
+          <p class="text-slate-300"><strong class="text-amber-300">Echo:</strong> ${item.echo}</p>
+          <p class="text-slate-300"><strong class="text-emerald-300">Biomarkers / Workup:</strong> ${item.bio}</p>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('m4-category-filter').addEventListener('change', renderM4Matrix);
+    document.getElementById('m4-search-input').addEventListener('input', renderM4Matrix);
+
+    const ttcVariants = {
+      apical_lvoto: [
+        '<strong>Ballooning &amp; Echo:</strong> Apical/mid akinesia ("apical ballooning") with basal hyperkinesis; SAM of mitral valve can cause dynamic LVOTO (&ge;30 mmHg rest or &ge;50 mmHg provoked) and MR.',
+        '<strong>ECG &amp; Biomarkers:</strong> T-wave inversions/QT prolongation or ST shifts; modest troponin rise out of proportion to marked BNP/NT-proBNP elevation.',
+        '<strong>Angiography / CMR:</strong> Often non-obstructive CAD (or bystander CAD); CMR shows myocardial oedema without classic transmural late gadolinium enhancement.'
+      ],
+      mid_vent: [
+        '<strong>Ballooning &amp; Echo:</strong> Mid-ventricular hypokinesia/akinesia with sparing/hypercontractility of apex and base.',
+        '<strong>ECG &amp; Biomarkers:</strong> Widespread T-wave inversion and QTc prolongation; elevated BNP.',
+        '<strong>Angiography / CMR:</strong> Absence of culprit coronary occlusion explaining mid-ventricular akinesia; oedema on CMR.'
+      ],
+      basal_reverse: [
+        '<strong>Ballooning &amp; Echo:</strong> Basal/mid akinesia with preserved/hyperdynamic apex; frequently associated with acute neurological events (e.g., subarachnoid haemorrhage) or catecholamine surge.',
+        '<strong>ECG &amp; Biomarkers:</strong> Precordial/limb T-wave changes and QTc prolongation; troponin and BNP elevation.',
+        '<strong>Angiography / CMR:</strong> Non-obstructive coronaries; transient recovery over weeks.'
+      ],
+      focal_cmr: [
+        '<strong>Ballooning &amp; Echo:</strong> Localized segment dysfunction; requires careful differentiation from acute myocarditis and MINOCA.',
+        '<strong>ECG &amp; Biomarkers:</strong> ST-T changes; troponin elevation.',
+        '<strong>Angiography / CMR:</strong> CMR tissue characterization helps distinguish Takotsubo oedema pattern from myocarditis (subepicardial/mid-wall LGE) or infarction (subendocardial/transmural LGE).'
+      ]
+    };
+
+    function renderTakotsuboVariant() {
+      const v = document.getElementById('ttc-variant-select').value;
+      document.getElementById('ttc-variant-details').innerHTML = (ttcVariants[v] || []).map(box =>
+        `<div class="p-3 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 leading-relaxed">${box}</div>`
+      ).join('');
+    }
+
+    document.getElementById('ttc-variant-select').addEventListener('change', renderTakotsuboVariant);
+
+    document.querySelectorAll('.ttc-opt-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const fb = document.getElementById('ttc-decision-feedback');
+        fb.classList.remove('hidden');
+        if (btn.dataset.ttcChoice === 'right_volume_phenylephrine') {
+          fb.className = 'p-2.5 rounded-lg text-xs border bg-emerald-950/80 border-emerald-500/40 text-emerald-100';
+          fb.textContent = 'Correct: Beta-agonists/inotropes like dobutamine increase contractility and heart rate, worsening dynamic LVOTO and SAM-related MR. Pure alpha-agonists (phenylephrine/norepinephrine) increase afterload and LV cavity size to reduce outflow gradient.';
+          addLog('Managed Takotsubo LVOTO shock safely without worsening obstruction', 15, false);
+        } else {
+          fb.className = 'p-2.5 rounded-lg text-xs border bg-rose-950/80 border-rose-500/40 text-rose-100';
+          fb.textContent = 'Critical Pitfall: Dobutamine and hypovolaemia/diuresis exacerbate dynamic LVOTO and SAM, risking profound haemodynamic collapse.';
+          addLog('Critical error: Inotrope/diuretic worsening of dynamic LVOTO in Takotsubo', -10, true);
+        }
+      });
+    });
+
+    document.querySelectorAll('.m4-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.m4Tab;
+        document.querySelectorAll('.m4-tab-btn').forEach(b => {
+          b.className = b === btn
+            ? 'm4-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-600 text-white'
+            : 'm4-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700';
+        });
+        document.getElementById('m4-tab-matrix').classList.toggle('hidden', tab !== 'matrix');
+        document.getElementById('m4-tab-takotsubo').classList.toggle('hidden', tab !== 'takotsubo');
+      });
+    });
+
+    // =========================================================================
+    // MODULE 5: ED–ICU MONITOR, RISK, ANTITHROMBOTICS & REPERFUSION
+    // =========================================================================
+    let monPhase = 0;
+    function drawMonitorWave() {
+      const c = document.getElementById('monitor-ecg-canvas');
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      c.width = r.width;
+      c.height = r.height;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      const mid = c.height * 0.55;
+      for (let x = 0; x < c.width; x += 3) {
+        const t = (x + monPhase) % 90;
+        let y = mid;
+        if (t > 12 && t < 18) y = mid - 5;
+        else if (t >= 24 && t < 28) y = mid - 34;
+        else if (t >= 28 && t < 32) y = mid + 14;
+        else if (t >= 34 && t < 46) y = mid - 6; // subtle ischaemic shift
+        else if (t >= 46 && t < 58) y = mid - 12;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
+    setInterval(() => {
+      monPhase += 4;
+      if (simState.activeModule === 'reperfusion') {
+        drawMonitorWave();
+      }
+    }, 90);
+
+    document.getElementById('advance-time-btn').addEventListener('click', () => {
+      simState.simMinutes += 15;
+      // Realistic clinical drift if untreated in early window
+      simState.vitals.sbp = Math.max(72, simState.vitals.sbp - 5);
+      simState.vitals.dbp = Math.max(46, simState.vitals.dbp - 3);
+      simState.vitals.hr = Math.min(138, simState.vitals.hr + 5);
+      simState.vitals.uop = Math.max(8, simState.vitals.uop - 4);
+      syncHeaderVitals();
+      addLog(`Advanced simulation clock to T +${simState.simMinutes}m (BP drift monitored)`, -2, false);
+    });
+
+    document.getElementById('calc-risk-btn').addEventListener('click', () => {
+      const age = Number(document.getElementById('risk-age').value);
+      const sbp = Number(document.getElementById('risk-sbp').value);
+      const hr = Number(document.getElementById('risk-hr').value);
+      const cr = Number(document.getElementById('risk-cr').value);
+      const killip = document.getElementById('risk-killip').value;
+      const scai = document.getElementById('risk-scai').value;
+
+      if (!age || !sbp || !hr || !cr) {
+        showToast('Please enter age, SBP, HR, and creatinine before computing risk context.', 'warn');
+        return;
+      }
+
+      const highRisk = age >= 70 || sbp < 100 || hr > 100 || cr >= 1.5 || killip === 'III' || killip === 'IV' || scai === 'C' || scai === 'D' || scai === 'E';
+      const out = document.getElementById('risk-output-box');
+      out.innerHTML = `
+        <div><strong>Stratification Summary:</strong> Killip <strong>${killip}</strong> • SCAI Shock Stage <strong>${scai}</strong> • ${highRisk ? '<span class="text-rose-400 font-semibold">High-Risk / Intensive Monitoring Profile</span>' : '<span class="text-emerald-400 font-semibold">Standard Telemetry &amp; Serial Workup Profile</span>'}</div>
+        <p class="text-[11px] text-slate-400">Always pair bedside Killip &amp; SCAI shock staging with serial troponins, lactate, ECGs, and guideline risk scores (GRACE / TIMI / HEART where applicable).</p>
+      `;
+      addLog(`Computed Killip ${killip} / SCAI ${scai} risk context`, 5, false);
+    });
+
+    // Strict-Input Antithrombotic Evaluator (Zero Silent Defaults)
+    document.getElementById('eval-at-btn').addEventListener('click', () => {
+      const strat = document.getElementById('at-strategy').value;
+      const agent = document.getElementById('at-agent').value;
+      const weightRaw = document.getElementById('at-weight').value.trim();
+      const renal = document.getElementById('at-renal').value;
+      const strokeAge = document.getElementById('at-stroke-age').value;
+      const box = document.getElementById('at-result-box');
+
+      const missing = [];
+      if (!weightRaw) missing.push('Patient Weight (kg)');
+      if (!renal) missing.push('Renal Function (CrCl / eGFR)');
+      if (!strokeAge) missing.push('Prior Stroke/ICH & Age Category');
+
+      if (missing.length > 0) {
+        box.innerHTML = `<span class="text-amber-300 font-semibold">Input Required (No Silent Assumption Made):</span> Missing ${missing.join(', ')}. Please enter explicit values to evaluate dosing/safety considerations.`;
+        return;
+      }
+
+      const weight = Number(weightRaw);
+      let warnings = [];
+      if (agent === 'prasugrel' && strokeAge === 'prior_stroke_ich') {
+        warnings.push('<strong>Contraindicated in prior stroke/TIA</strong> per label/guidelines; avoid in this patient.');
+      }
+      if (agent === 'prasugrel' && strokeAge === 'no_ich_ge75') {
+        warnings.push('Age &ge;75 years carries higher bleeding risk with prasugrel; verify guideline/label precautions and consider alternatives.');
+      }
+      if ((agent === 'enoxaparin' || agent === 'fondaparinux') && renal === 'lt30') {
+        warnings.push('Severe renal impairment (&lt;30 mL/min): verify strict renal adjustments or avoid fondaparinux in severe CKD / primary PCI.');
+      }
+      if (strat === 'fibrinolysis' && agent === 'prasugrel') {
+        warnings.push('Prasugrel is not a standard fibrinolytic adjunct; verify pathway-specific antiplatelet selection.');
+      }
+
+      const guidanceMap = {
+        aspirin: 'Loading + daily maintenance antiplatelet across ACS pathways unless true hypersensitivity/active bleeding.',
+        ticagrelor: 'Reversible oral P2Y12 inhibitor preferred over clopidogrel in ACS/PCI per major guidelines; monitor dyspnoea/bleeding.',
+        prasugrel: 'Irreversible oral P2Y12 inhibitor preferred in ACS undergoing PCI when no prior stroke/TIA and no contraindications.',
+        clopidogrel: 'Prodrug P2Y12 inhibitor; used when potent P2Y12 inhibitors are contraindicated/unavailable or with fibrinolysis/OAC regimens.',
+        cangrelor: 'Intravenous reversible P2Y12 inhibitor for rapid peri-PCI platelet inhibition in P2Y12-naive patients.',
+        ufh: 'Intravenous anticoagulant titrated to ACT/aPTT in PCI/acute ACS; monitor for bleeding and HIT.',
+        enoxaparin: 'Low-molecular-weight heparin; requires weight and renal function verification (especially age &ge;75 or CrCl &lt;30 mL/min).',
+        fondaparinux: 'Factor Xa inhibitor used in selected NSTEMI/non-PCI settings; check renal function and supplement with UFH if proceeding to PCI.',
+        bivalirudin: 'Direct thrombin inhibitor option in PCI with specific post-PCI infusion protocols; check renal function.'
+      };
+
+      box.innerHTML = `
+        <div><strong>Evaluated:</strong> <span class="text-white font-semibold">${agent.toUpperCase()}</span> for <strong>${strat}</strong> (Weight: <strong>${weight} kg</strong>, Renal: <strong>${renal}</strong>, Profile: <strong>${strokeAge}</strong>)</div>
+        <p>${guidanceMap[agent]}</p>
+        ${warnings.length
+          ? `<div class="p-2.5 rounded-lg bg-rose-950/80 border border-rose-500/40 text-rose-100">${warnings.join('<br/>')}</div>`
+          : '<div class="p-2.5 rounded-lg bg-emerald-950/70 border border-emerald-500/30 text-emerald-200">No major flag triggered from entered profile—confirm exact institutional product insert, weight/age caps, and bleeding risk before administration.</div>'}
+      `;
+      addLog(`Checked ${agent.toUpperCase()} safety for ${weight} kg / ${renal}`, 5, false);
+    });
+
+    document.getElementById('eval-rep-btn').addEventListener('click', () => {
+      const fmc = Number(document.getElementById('rep-fmc-min').value);
+      const onset = Number(document.getElementById('rep-onset-hr').value);
+      const ci = document.getElementById('rep-lysis-ci').checked;
+      const box = document.getElementById('rep-result-box');
+
+      let rec = '';
+      if (ci) {
+        rec = '<strong>Primary PCI Pathway:</strong> Fibrinolytic contraindication present—prioritize transfer/activation for Primary PCI regardless of estimated delay.';
+      } else if (fmc <= 120 && onset <= 12) {
+        rec = '<strong>Primary PCI Preferred:</strong> Anticipated FMC-to-wire time is within 120 minutes; activate cath lab immediately.';
+      } else if (fmc > 120 && onset <= 12) {
+        rec = '<strong>Fibrinolysis / Pharmacoinvasive Pathway:</strong> Expected FMC-to-PCI exceeds 120 minutes without contraindication; administer timely fibrinolytic (e.g., tenecteplase/alteplase per protocol) and transfer for rescue PCI (if failed reperfusion/&lt;50% ST resolution) or routine pharmacoinvasive angiography (2–24h).';
+      } else {
+        rec = '<strong>Late Presenter / Individualized Revascularization:</strong> Assess ongoing ischaemia, haemodynamics, and viable myocardium per ACS guidelines.';
+      }
+      box.innerHTML = rec;
+      addLog(`Evaluated STEMI reperfusion (FMC ${fmc}m, onset ${onset}h)`, 5, false);
+    });
+
+    document.getElementById('eval-nstemi-btn').addEventListener('click', () => {
+      const prof = document.getElementById('nstemi-profile-select').value;
+      const box = document.getElementById('nstemi-result-box');
+      if (prof === 'very_high') {
+        box.innerHTML = '<strong>Immediate Invasive Strategy (&lt;2 hours):</strong> Refractory ischaemia, haemodynamic instability/shock, life-threatening arrhythmias, or acute heart failure warrant urgent coronary angiography.';
+      } else if (prof === 'early_high') {
+        box.innerHTML = '<strong>Early Invasive Strategy (Within 24 hours):</strong> High-risk NSTEMI features (e.g., elevated troponin, GRACE &gt;140, dynamic ST-T changes) favour angiography within 24 hours.';
+      } else {
+        box.innerHTML = '<strong>Selective / Risk-Stratified Invasive Strategy:</strong> Low-risk profile without recurrent symptoms or biomarker elevation—perform non-invasive risk stratification/ischaemia testing or selective angiography as indicated.';
+      }
+      addLog(`Evaluated NSTEMI invasive timing (${prof})`, 5, false);
+    });
+
+    document.querySelectorAll('.m5-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.m5Tab;
+        document.querySelectorAll('.m5-tab-btn').forEach(b => {
+          b.className = b === btn
+            ? 'm5-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white'
+            : 'm5-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700';
+        });
+        document.getElementById('m5-tab-ed-icu').classList.toggle('hidden', tab !== 'ed-icu');
+        document.getElementById('m5-tab-antithrombotic').classList.toggle('hidden', tab !== 'antithrombotic');
+        document.getElementById('m5-tab-reperfusion').classList.toggle('hidden', tab !== 'reperfusion');
+        if (tab === 'ed-icu') {
+          syncHeaderVitals();
+          drawMonitorWave();
+        }
+      });
+    });
+
+    // =========================================================================
+    // MODULE 6: DYNAMIC CASES, OSCE, PREVENTION, DRUGS & GUIDELINES
+    // =========================================================================
+    const clinicalCases = {
+      young_ant_stemi: {
+        title: 'Case 1: 36-Year-Old Smoker with Acute Anterior STEMI',
+        steps: [
+          {
+            vitals: 'HR 102 • BP 138/86 • SpO2 97% • UOP 55 mL/h',
+            text: 'Abrupt severe substernal chest pain for 45 minutes. ECG shows 4 mm ST elevation in V1–V4. Cath lab activation is 45 minutes away.',
+            choices: [
+              { label: 'Give aspirin + potent P2Y12 inhibitor + anticoagulation; activate Primary PCI immediately', next: 1, delta: 15, crit: false, outcome: 'Timely antithrombotics and cath lab activation initiated.' },
+              { label: 'Wait 2 hours for second serial troponin before deciding reperfusion', next: 0, delta: -10, crit: true, outcome: 'Delaying reperfusion for serial troponin in diagnostic STEMI wastes critical myocardium.' }
+            ]
+          },
+          {
+            vitals: 'HR 94 • BP 124/78 • SpO2 98% • TIMI 3 Flow Achieved',
+            text: 'Primary PCI reperfuses proximal LAD with TIMI 3 flow; LVEF is 44%. What is your ICU & discharge priority?',
+            choices: [
+              { label: 'High-intensity statin, DAPT, GDMT (beta-blocker/RAASi as tolerated), smoking cessation & cardiac rehab', next: 'done', delta: 15, crit: false, outcome: 'Optimal post-STEMI secondary prevention and tobacco cessation plan established.' }
+            ]
+          }
+        ]
+      },
+      inf_chb_rv: {
+        title: 'Case 3: 61-Year-Old Male with Inferior STEMI, CHB & RV Involvement',
+        steps: [
+          {
+            vitals: 'HR 38 (CHB) • BP 78/48 • SpO2 96% (Clear lungs) • UOP 15 mL/h',
+            text: 'Inferior STEMI (II, III, aVF) with V4R elevation and complete heart block causing hypotension. Lungs are clear on auscultation.',
+            choices: [
+              { label: 'Cautious IV fluid challenge, pacing readiness/atropine trial, avoid nitrates/diuretics, urgent reperfusion', next: 'done', delta: 15, crit: false, outcome: 'Preload supported in RV infarction with pacing backup and emergent reperfusion.' },
+              { label: 'Administer IV furosemide and sublingual nitroglycerin for hypotension', next: 0, delta: -15, crit: true, outcome: 'Preload reduction in RV infarction precipitates severe cardiogenic shock.' }
+            ]
+          }
+        ]
+      },
+      failed_lysis_rescue: {
+        title: 'Case 6: Failed Fibrinolysis Requiring Rescue PCI',
+        steps: [
+          {
+            vitals: 'HR 108 • BP 94/60 • SpO2 94% • Chest pain ongoing at 90 min post-lysis',
+            text: 'Ninety minutes after fibrinolytic administration, chest pain persists and ST-segment elevation shows <50% resolution.',
+            choices: [
+              { label: 'Diagnose failed fibrinolysis; transfer immediately for Rescue PCI', next: 'done', delta: 15, crit: false, outcome: 'Rescue PCI activated promptly for persistent ischaemia / <50% ST resolution.' },
+              { label: 'Observe on ward for another 12 hours without angiography', next: 0, delta: -10, crit: true, outcome: 'Untreated failed fibrinolysis increases risk of infarct extension and shock.' }
+            ]
+          }
+        ]
+      },
+      pe_mimic: {
+        title: 'Case 8: Acute Pulmonary Embolism Mimicking ACS with RV Strain',
+        steps: [
+          {
+            vitals: 'HR 124 • BP 88/58 • SpO2 87% on room air • RR 30/m',
+            text: 'Post-operative patient with sudden dyspnoea, hypoxaemia, mildly elevated troponin, and T-wave inversion in V1–V3. Echo shows dilated RV with reduced free wall motion.',
+            choices: [
+              { label: 'Evaluate for massive/submassive PE (CTPA/bedside haemodynamics), oxygenate, therapeutic anticoagulation / reperfusion per shock status', next: 'done', delta: 15, crit: false, outcome: 'Recognized PE mimic with RV strain and initiated targeted anticoagulation/resuscitation.' }
+            ]
+          }
+        ]
+      }
+    };
+
+    let activeCaseKey = 'young_ant_stemi';
+    let activeCaseStep = 0;
+
+    function renderCaseStage() {
+      const c = clinicalCases[activeCaseKey] || clinicalCases.young_ant_stemi;
+      const step = c.steps[activeCaseStep] || c.steps[0];
+      document.getElementById('case-title-label').textContent = c.title;
+      document.getElementById('case-status-pill').textContent = activeCaseStep === 'done' ? 'Completed' : `Step ${activeCaseStep + 1} of ${c.steps.length}`;
+      document.getElementById('case-narrative').textContent = step.text;
+      document.getElementById('case-consequence').classList.add('hidden');
+
+      const vitParts = step.vitals.split('•').map(s => s.trim());
+      document.getElementById('case-vitals-bar').innerHTML = vitParts.map(vp =>
+        `<div class="p-2 rounded bg-slate-900 border border-slate-800 text-emerald-300">${vp}</div>`
+      ).join('');
+
+      const choicesEl = document.getElementById('case-choices');
+      choicesEl.innerHTML = '';
+      step.choices.forEach(ch => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-full text-left p-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 transition';
+        btn.textContent = ch.label;
+        btn.addEventListener('click', () => {
+          const cons = document.getElementById('case-consequence');
+          cons.classList.remove('hidden');
+          cons.className = 'p-3 rounded-lg border leading-relaxed ' +
+            (ch.crit ? 'bg-rose-950/80 border-rose-500/40 text-rose-100' : 'bg-emerald-950/80 border-emerald-500/40 text-emerald-100');
+          cons.textContent = ch.outcome;
+          addLog(`${c.title}: ${ch.outcome}`, ch.delta, ch.crit);
+
+          if (ch.next === 'done') {
+            document.getElementById('case-status-pill').textContent = 'Completed';
+          } else if (typeof ch.next === 'number') {
+            activeCaseStep = ch.next;
+            setTimeout(renderCaseStage, 700);
+          }
+        });
+        choicesEl.appendChild(btn);
+      });
+    }
+
+    document.getElementById('case-scenario-select').addEventListener('change', e => {
+      activeCaseKey = e.target.value;
+      activeCaseStep = 0;
+      renderCaseStage();
+    });
+    document.getElementById('reset-case-btn').addEventListener('click', () => {
+      activeCaseStep = 0;
+      renderCaseStage();
+    });
+
+    // OSCE Stations
+    const osceStations = [
+      {
+        title: 'OSCE 1: Inferior STEMI with Bradycardia & Hypotension',
+        stem: '62-year-old man presents 2 hours after chest pain onset with BP 82/50 mmHg, HR 44 bpm, clear lung fields, and ST elevation in II, III, aVF.',
+        model: 'Obtain V3R–V4R and V7–V9 leads immediately; avoid nitrates/diuretics; give cautious IV fluid bolus if RV preload-dependent; prepare pacing/atropine for symptomatic bradycardia; activate emergent reperfusion.',
+        crit: 'Administering nitrates or aggressive diuretics in right ventricular infarction.'
+      },
+      {
+        title: 'OSCE 2: Cardiogenic Shock Complicating Anterior STEMI',
+        stem: '68-year-old woman post-anterior STEMI with BP 78/48 mmHg, cold clammy extremities, lactate 4.2 mmol/L, and multivessel disease on angiography.',
+        model: 'Perform culprit-vessel emergency revascularization (avoid routine multivessel PCI during shock); titrate norepinephrine; evaluate filling pressures/cardiac index and consider MCS (e.g., microaxial flow pump in selected cases) per guidelines.',
+        crit: 'Performing routine non-culprit artery PCI during cardiogenic shock.'
+      },
+      {
+        title: 'OSCE 3: Post-MI Mechanical Murmur & Shock',
+        stem: '65-year-old man day 3 post-MI develops acute dyspnoea, hypotension, and a new loud pansystolic murmur.',
+        model: 'Perform immediate bedside TTE with colour Doppler to distinguish papillary muscle rupture (severe MR) from VSR (interventricular shunt) or free wall rupture/tamponade; consult cardiothoracic surgery urgently.',
+        crit: 'Dismissing a new post-MI systolic murmur without urgent echocardiography and surgical consultation.'
+      }
+    ];
+    let osceIdx = 0;
+
+    function renderOsce() {
+      const s = osceStations[osceIdx % osceStations.length];
+      document.getElementById('osce-title').textContent = s.title;
+      document.getElementById('osce-stem').textContent = s.stem;
+      document.getElementById('osce-model').textContent = s.model;
+      document.getElementById('osce-crit').textContent = s.crit;
+    }
+
+    document.getElementById('next-osce-btn').addEventListener('click', () => {
+      osceIdx += 1;
+      renderOsce();
+    });
+    document.getElementById('mark-osce-pass-btn').addEventListener('click', () => {
+      addLog(`Completed ${osceStations[osceIdx % osceStations.length].title}`, 15, false);
+    });
+
+    // Searchable Drug Library
+    const drugs = [
+      { name: 'Aspirin', cls: 'COX-1 Inhibitor', mech: 'Irreversible platelet thromboxane A2 inhibition', notes: 'Core ACS antiplatelet; verify GI bleeding risk & PPI need.' },
+      { name: 'Ticagrelor', cls: 'Reversible P2Y12 Inhibitor', mech: 'Reversible ADP P2Y12 receptor antagonism', notes: 'Preferred over clopidogrel in PCI/ACS; monitor bleeding & dyspnoea.' },
+      { name: 'Prasugrel', cls: 'Thienopyridine P2Y12 Inhibitor', mech: 'Irreversible P2Y12 receptor blockade', notes: 'Preferred in ACS/PCI; contraindicated in prior stroke/TIA.' },
+      { name: 'Clopidogrel', cls: 'Thienopyridine P2Y12 Inhibitor', mech: 'Irreversible P2Y12 blockade (prodrug)', notes: 'Used with fibrinolysis or when potent P2Y12i avoided/contraindicated.' },
+      { name: 'Cangrelor', cls: 'IV P2Y12 Inhibitor', mech: 'Rapid, reversible IV P2Y12 blockade', notes: 'Peri-PCI bridging/initiation in P2Y12-naive patients.' },
+      { name: 'Unfractionated Heparin (UFH)', cls: 'Indirect Thrombin / Xa Anticoagulant', mech: 'Potentiates antithrombin III', notes: 'Titrated per protocol/ACT/aPTT; monitor for bleeding & HIT.' },
+      { name: 'Enoxaparin', cls: 'LMWH', mech: 'Anti-Xa > anti-IIa via antithrombin', notes: 'Adjust for renal impairment and older age per protocol/label.' },
+      { name: 'Tenecteplase / Alteplase', cls: 'Fibrinolytic', mech: 'Plasminogen activation to fibrin degradation', notes: 'Strict screen for ICH/bleeding contraindications; rescue/pharmacoinvasive readiness.' }
+    ];
+
+    function renderDrugLibrary() {
+      const q = document.getElementById('drug-search-input').value.trim().toLowerCase();
+      const list = document.getElementById('drug-library-list');
+      const items = drugs.filter(d => !q || `${d.name} ${d.cls} ${d.mech} ${d.notes}`.toLowerCase().includes(q));
+      list.innerHTML = items.map(d => `
+        <div class="p-3 rounded-lg bg-slate-900 border border-slate-800 space-y-1">
+          <div class="font-bold text-white">${d.name} <span class="text-[11px] font-mono text-cyan-400">(${d.cls})</span></div>
+          <div class="text-slate-300">${d.mech}</div>
+          <div class="text-[11px] text-amber-300/90">${d.notes}</div>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('drug-search-input').addEventListener('input', renderDrugLibrary);
+
+    document.querySelectorAll('.m6-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.m6Tab;
+        document.querySelectorAll('.m6-tab-btn').forEach(b => {
+          b.className = b === btn
+            ? 'm6-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white'
+            : 'm6-tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700';
+        });
+        ['cases', 'icu-shock', 'osce', 'prevention-drugs', 'guidelines'].forEach(key => {
+          document.getElementById(`m6-tab-${key}`).classList.toggle('hidden', tab !== key);
+        });
+      });
+    });
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    updateAnatomyPanel();
+    renderAngioQuestion();
+    initThreeHeart();
+    drawMainEcg();
+    renderBullseye();
+    loadEchoCase();
+    document.getElementById('echo-view-select').dispatchEvent(new Event('change'));
+    renderM4Matrix();
+    renderTakotsuboVariant();
+    syncHeaderVitals();
+    renderCaseStage();
+    renderOsce();
+    renderDrugLibrary();
+    renderPerformanceStats();
+  </script>
+</body>
+</html>
