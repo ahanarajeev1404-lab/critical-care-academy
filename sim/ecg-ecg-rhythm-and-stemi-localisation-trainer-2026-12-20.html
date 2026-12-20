@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECG Rhythm and STEMI Localisation Trainer – Critical Care Academy</title>
+<style>
+:root{--navy:#0b2545;--navy2:#13315c;--teal:#0e8c8c;--teal2:#d9f2f1;--bg:#f2f6fa;--ink:#16202c;--ok:#0a7a3d;--bad:#b3261e;--warn:#8a5a00}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+header{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:18px 16px;border-bottom:4px solid var(--teal)}
+header .in,main,footer .in{max-width:980px;margin:auto}
+header small{color:#9fe3e1;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+h1{margin:.2em 0 0;font-size:1.5rem}
+main{padding:14px 12px 30px}
+.card{background:#fff;border:1px solid #d3dde8;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px rgba(11,37,69,.07)}
+h2{margin:0 0 8px;color:var(--navy);font-size:1.2rem}
+h3{margin:0 0 6px;color:var(--navy2);font-size:1.05rem}
+ul{margin:.3em 0 .6em 1.2em;padding:0}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--teal);color:#fff;border:0;border-radius:8px;padding:10px 20px;font-weight:600}
+.btn:hover{background:#0a7373}.btn:focus-visible,.opt:focus-visible{outline:3px solid #f5b700;outline-offset:2px}
+.btn.alt{background:var(--navy)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;font-size:.92rem;margin-bottom:10px}
+.pill{background:var(--teal2);color:#06504f;border-radius:99px;padding:3px 12px;font-weight:600}
+.prog{height:8px;background:#dbe5ee;border-radius:5px;overflow:hidden;margin-bottom:12px}
+.prog i{display:block;height:100%;background:var(--teal);transition:width .4s}
+.vit{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+.vit div{background:var(--navy);color:#7ef0e6;border-radius:8px;padding:8px 4px;text-align:center;font-family:ui-monospace,Consolas,monospace}
+.vit b{display:block;font-size:1.25rem}.vit span{font-size:.7rem;color:#b8c7d9}
+.vit div.al b{color:#ff9d94}
+svg.ecg{width:100%;height:auto;border:1px solid #e0b4b4;border-radius:8px;background:#fff;display:block}
+.cap{font-size:.85rem;color:#44546a;margin:4px 0 8px}
+.opt{display:block;width:100%;text-align:left;background:#fff;border:2px solid #c3d1df;border-radius:10px;padding:11px 14px;margin:8px 0;color:var(--ink)}
+.opt:hover:not([disabled]){border-color:var(--teal);background:#f3fbfb}
+.opt.good{border-color:var(--ok);background:#e6f6ec}.opt.bad{border-color:var(--bad);background:#fcebea}.opt.part{border-color:var(--warn);background:#fff6e0}
+.opt[disabled]{cursor:default}
+.fb{border-left:5px solid var(--teal);background:#eef8f8;padding:10px 14px;border-radius:6px;margin-top:10px}
+.fb.good{border-color:var(--ok)}.fb.bad{border-color:var(--bad)}.fb.part{border-color:var(--warn)}
+.tp{font-size:.93rem;margin-top:6px}
+footer{background:var(--navy);color:#e6eef7;padding:14px 16px;text-align:center;font-size:.9rem;border-top:4px solid var(--teal)}
+.big{font-size:2.2rem;font-weight:700;color:var(--teal)}
+@media(max-width:520px){.vit b{font-size:1rem}h1{font-size:1.25rem}}
+</style>
+</head>
+<body>
+<header><div class="in"><small>Critical Care Academy · ECG · DM Critical Care</small><h1>ECG Rhythm and STEMI Localisation Trainer</h1></div></header>
+<main id="app" aria-live="polite"></main>
+<footer><div class="in"><strong>Educational use only, not a substitute for clinical judgement.</strong> Follow your local protocols and current ESC/AHA/Resuscitation Council guidance.</div></footer>
+<script>
+// ---------- ECG engine ----------
+var ORDER=["I","aVR","V1","V4","II","aVL","V2","V5","III","aVF","V3","V6"];
+// morphology [P,Q,R,S,ST,T] in mV-like units
+var N={I:[.1,-.05,.7,-.1,0,.25],II:[.15,-.08,1,-.1,0,.3],III:[.1,-.05,.5,-.15,0,.15],aVR:[-.12,0,.1,-.7,0,-.25],aVL:[.05,-.05,.4,-.1,0,.12],aVF:[.12,-.05,.7,-.1,0,.25],
+V1:[.05,0,.2,-.8,0,.1],V2:[.08,0,.4,-1,0,.4],V3:[.1,0,.7,-.7,0,.4],V4:[.1,-.05,1,-.4,0,.4],V5:[.1,-.1,1,-.2,0,.35],V6:[.1,-.1,.8,-.1,0,.3],
+V7:[.05,-.05,.5,-.2,0,.3],V8:[.05,-.05,.5,-.2,0,.3],V9:[.05,-.05,.5,-.2,0,.3]};
+function g(d,sd,a){return a*Math.exp(-d*d/(2*sd*sd))}
+function sg(z){return 1/(1+Math.exp(-z))}
+function val(x,m,c){
+  if(c.vf)return .55*Math.sin(x*.19)+.4*Math.sin(x*.31+1)+.3*Math.sin(x*.07+2)+.2*Math.sin(x*.53);
+  var y=0,w=c.w||1,k,r,d,tO=Math.min(26,c.per*.6);
+  for(k=-1;k*c.per<x+60;k++){
+    r=c.off+k*c.per;d=x-r;
+    if(!c.noP&&!c.pp)y+=g(d+15,3.5,m[0]);
+    y+=g(d+3.5*w,1.2*w,m[1])+g(d,1.6*w,m[2])+g(d-3.4*w,1.4*w,m[3]);
+    y+=m[4]*(sg((d-5*w)/1.2)-sg((d-tO-8)/2))+g(d-tO,6,m[5]);
+  }
+  if(c.pp){for(k=-1;k*c.pp<x+20;k++)y+=g(x-(k*c.pp+c.po),3.5,m[0]||.12)}
+  return y;
+}
+function ecg(s){
+  var L=s.leads||ORDER,cols=s.leads&&s.leads.length<12?3:4,n=L.length,rows=Math.ceil(n/cols);
+  if(s.strip){cols=1;rows=1;L=["II"]}
+  var W=600,cw=W/cols,ch=s.strip?130:90,H=rows*ch,c=Object.assign({off:18,per:75},s),o="";
+  o+='<svg class="ecg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+(s.alt||"ECG tracing")+'"><defs><pattern id="gs" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M5 0H0V5" fill="none" stroke="#f6d5d5" stroke-width=".5"/></pattern><pattern id="gl" width="25" height="25" patternUnits="userSpaceOnUse"><rect width="25" height="25" fill="url(#gs)"/><path d="M25 0H0V25" fill="none" stroke="#eba9a9" stroke-width=".8"/></pattern></defs><rect width="'+W+'" height="'+H+'" fill="url(#gl)"/>';
+  L.forEach(function(nm,i){
+    var cx=(i%cols)*cw,cy=Math.floor(i/cols)*ch,base=cy+ch*.58,m=(N[nm]||N.II).slice(),ov=(s.ov||{})[nm];
+    if(ov)for(var j in ov)m[{p:0,q:1,r:2,s:3,st:4,t:5}[j]]=ov[j];
+    var d="",x,y;
+    for(x=0;x<cw-4;x+=1){y=base-val(x+(s.strip?0:i*7),m,c)*38;d+=(x?"L":"M")+(cx+x+2).toFixed(1)+" "+Math.max(cy+3,Math.min(cy+ch-3,y)).toFixed(1)}
+    o+='<path d="'+d+'" fill="none" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/>';
+    if(!s.strip)o+='<text x="'+(cx+5)+'" y="'+(cy+13)+'" font-size="12" font-weight="700" fill="#0b2545">'+nm+'</text>';
+  });
+  return o+'</svg>';
+}
+// ---------- Cases ----------
+var inf={II:{st:.35,t:.5},III:{st:.55,t:.6},aVF:{st:.45,t:.5},aVL:{st:-.25,t:-.15},I:{st:-.12},V2:{st:-.1}};
+var ant={V1:{st:.35,r:.1,q:0,t:.5},V2:{st:.7,t:.7},V3:{st:.7,t:.6},V4:{st:.5,t:.5},I:{st:.25},aVL:{st:.3},II:{st:-.1},III:{st:-.15},aVF:{st:-.12}};
+var post={V1:{st:-.4,r:.7,t:.45},V2:{st:-.5,r:1.1,t:.7},V3:{st:-.4,r:1.1,t:.6}};
+var CASES=[
+{t:"Case 1 – Chest pain with hypotension",who:"58-year-old man, 50 minutes of central chest pain, sweating and nausea. Ex-smoker, hypertensive.",steps:[
+{v:[52,"92/58",96,18],e:{ov:inf,alt:"12-lead ECG with ST elevation in II, III and aVF"},cap:"12-lead ECG on arrival.",
+ q:"Which territory and culprit artery does this ECG indicate?",o:[
+ ["Anterior STEMI – proximal LAD",0,"ST elevation here is in II, III and aVF, not V1–V4. Anterior STEMI shows ST elevation in precordial leads."],
+ ["Inferior STEMI – most likely right coronary artery",10,"Correct. ST elevation in II, III, aVF with reciprocal ST depression in I and aVL. ST elevation in III greater than II favours RCA over circumflex occlusion."],
+ ["Lateral STEMI – circumflex",2,"Circumflex occlusion can cause inferior changes, but lateral involvement needs I, aVL, V5–V6 elevation. III > II with reciprocal change in I/aVL points to RCA."],
+ ["Acute pericarditis",0,"Pericarditis gives diffuse concave ST elevation with PR depression and no reciprocal ST depression (except aVR/V1)."]],
+ tp:"Reciprocal depression in aVL is highly specific for acute inferior MI. Learn the contiguous groups: inferior (II, III, aVF), lateral (I, aVL, V5–6), anterior (V1–4), septal (V1–2)."},
+{v:[50,"82/50",95,20],e:{ov:inf,alt:"
