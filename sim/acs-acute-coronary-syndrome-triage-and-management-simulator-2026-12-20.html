@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Critical Care Academy – ACS Simulator</title>
+<style>
+:root{--n:#0b2545;--t:#0e8a8a;--l:#e8f4f4;--r:#b3261e;--g:#1b7a3a;--a:#8a5a00}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#f4f7fa;color:#14202e;line-height:1.5}
+header{background:linear-gradient(135deg,var(--n),#134e6f);color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:1.4rem}header p{margin:4px 0 0;opacity:.9;font-size:.95rem}
+main{max-width:920px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid #d5dee8;border-radius:10px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h2{color:var(--n);margin:.2em 0 .5em;font-size:1.2rem}h3{color:var(--n);margin:.2em 0;font-size:1.02rem}
+ul{margin:.3em 0;padding-left:1.2em}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--t);background:#fff;color:var(--n);padding:10px 12px;text-align:left;width:100%;margin:5px 0}
+button:hover,button:focus{background:var(--l);outline:2px solid var(--t)}
+button.pri{background:var(--t);color:#fff;text-align:center;width:auto;font-weight:600}
+button:disabled{opacity:.65;cursor:default}
+.bar{position:sticky;top:0;background:var(--n);color:#fff;padding:8px 16px;display:flex;justify-content:space-between;font-weight:600;z-index:5;font-size:.95rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:640px){.grid{grid-template-columns:1fr}}
+.vit{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px;margin:8px 0}
+.vit div{background:var(--l);border-radius:8px;padding:6px;text-align:center;font-size:.8rem}
+.vit b{display:block;font-size:1.15rem;color:var(--n)}.vit .bad b{color:var(--r)}
+.fb{border-left:5px solid;padding:8px 12px;margin-top:8px;border-radius:4px}
+.ok{background:#e6f5ea;border-color:var(--g)}.no{background:#fdeceb;border-color:var(--r)}.part{background:#fff4dc;border-color:var(--a)}
+footer{text-align:center;padding:16px;font-size:.85rem;color:#fff;background:var(--n);margin-top:20px}
+svg{width:100%;height:auto;background:#fffdf6;border:1px solid #ccd;border-radius:8px}
+.tag{display:inline-block;background:var(--t);color:#fff;border-radius:20px;padding:1px 10px;font-size:.75rem}
+</style></head><body>
+<header><h1>Critical Care Academy – ACS Triage &amp; Management Simulator</h1><p>For DM Critical Care trainees · 3 branching cases</p></header>
+<div class="bar"><span id="cs">Case –</span><span id="sc">Score: 0</span></div>
+<main id="app"></main>
+<footer>Educational use only, not a substitute for clinical judgement.</footer>
+<script>
+const ecg=t=>{const m={
+stemi:'<path d="M0 60H30l5-8 5 8h10l4 4 6-50 6 50 4-30 25-6 25 6 15 30 0 0" fill="none"/>',};
+const base=(st)=>{let p='M0 60';for(let i=0;i<4;i++){const x=i*110;p+=`H${x+10}q8 -12 16 0H${x+36}l4 8 6 -50 6 62 ${st?'4 -'+(st+8)+' 10 -'+st+' q14 -4 24 8':'4 -8 8 0 q14 -14 24 0'}`;}
+return p+'H440'};return t};
+function trace(k){const P={
+a:'M0 70H20q8-14 16 0H55l4 8 6-50 6 62 6-20q14-26 36-6q6 12 8 6H130q8-14 16 0H165l4 8 6-50 6 62 6-20q14-26 36-6H240q8-14 16 0H275l4 8 6-50 6 62 6-20q14-26 36-6H400',
+n:'M0 70H20q8-14 16 0H55l4 8 6-50 6 62 4-8q10 0 14-6q12-10 24 6H130q8-14 16 0H165l4 8 6-50 6 62 4-8q10 0 14-6q12-10 24 6H240q8-14 16 0H275l4 8 6-50 6 62 4-8q10 0 14-6q12-10 24 6H400',
+d:'M0 70H20q8-14 16 0H55l4 8 6-40 6 50 4 10q14 4 30-4q4-8 8-2H130q8-14 16 0H165l4 8 6-40 6 50 4 10q14 4 30-4H240q8-14 16 0H275l4 8 6-40 6 50 4 10q14 4 30-4H400',
+f:'M0 70L10 30 20 100 30 20 45 110 55 40 70 95 80 30 95 105 110 50 125 90 140 35 155 100 170 25 185 110 200 45 215 95 230 30 245 100 260 40 275 100 290 30 305 105 320 45 335 90 350 40 365 100 380 30 400 80'};
+return `<svg viewBox="0 0 400 130" role="img" aria-label="${k.l}"><path d="${P[k.s]}" fill="none" stroke="${k.c||'#0b2545'}" stroke-width="2.2"/><text x="6" y="14" font-size="11" fill="#555">${k.l}</text></svg>`}
+const C=[
+{t:"Inferior STEMI with bradycardia",intro:"58M, diabetic smoker, 50 min of crushing chest pain with sweating. Arrived by ambulance to a hospital WITHOUT a cath lab.",
+v:{HR:54,BP:"84/50",SpO2:"95%",RR:22},ecg:{s:'a',l:"ECG: ST elevation II, III, aVF; reciprocal ST depression I, aVL"},
+steps:[
+{q:"First action on arrival?",o:[
+["Immediate 12-lead ECG (within 10 min of contact), aspirin, monitor/defib pads",2,"Correct. ECG within 10 min of first medical contact is the key triage step; give aspirin 300 mg chewed (if not already given).",1],
+["Send troponin and wait for result",-2,"Wrong. STEMI is diagnosed on ECG plus symptoms; never wait for troponin.",0],
+["Order CT coronary angiography",-1,"Not appropriate for a suspected STEMI; delays reperfusion.",0]]},
+{q:"BP 84/50, clear lungs, HR 54, inferior STEMI. Best next step?",v:{HR:50,BP:"80/48",SpO2:"95%",RR:22},o:[
+["Sublingual/IV GTN to relieve pain",-2,"Dangerous. Suspect RV involvement and preload dependence; avoid nitrates when hypotensive (SBP &lt;90) and check right-sided leads (V4R).",0],
+["Right-sided ECG, IV fluid 250 mL boluses with reassessment, atropine 0.5–1 mg if symptomatic bradycardia persists",2,"Good. Hypotension with clear lungs in inferior MI suggests RV infarction; cautious fluids, treat bradycardia, avoid nitrates/diuretics.",1],
+["Furosemide 40 mg IV",-2,"Reducing preload worsens RV infarct shock.",0]]},
+{q:"Door-to-needle: primary PCI centre is 150 min away. Reperfusion strategy?",v:{HR:62,BP:"96/60",SpO2:"96%",RR:18},o:[
+["Fibrinolysis (e.g. tenecteplase, weight-adjusted) within 10 min of diagnosis if no contraindication, then transfer",2,"Correct. If anticipated FMC-to-PCI &gt;120 min, fibrinolyse (ESC/AHA), add antiplatelet and anticoagulant, transfer to PCI centre; rescue PCI if failed (&lt;50% ST resolution at 60–90 min), routine angiography 2–24 h.",1],
+["Observe and repeat ECG in 6 hours",-2,"Missed reperfusion window; myocardium is time-dependent.",0],
+["Wait for transfer without lytics",-1,"Delay beyond 120 min favours lysis.",0]]}],
+pts:["Inferior STEMI: always consider RV infarct (V4R) and bradyarrhythmia.","Avoid nitrates and preload reduction in hypotension/RV infarct.","Reperfusion target: PCI within 120 min of diagnosis, otherwise lyse within 10 min."]},
+{t:"NSTE-ACS risk stratification",intro:"67F with hypertension and CKD, 2 episodes of rest chest pain over 6 h, now pain-free. ECG shows dynamic T-wave inversion V2–V4. High-sensitivity troponin rises on repeat testing.",
+v:{HR:88,BP:"148/86",SpO2:"98%",RR:16},ecg:{s:'n',l:"ECG: T-wave inversion V2–V4, no ST elevation"},
+steps:[
+{q:"Initial pharmacology?",o:[
+["Aspirin load, parenteral anticoagulant (e.g. fondaparinux 2.5 mg SC or enoxaparin, renally adjusted), and anti-ischaemic therapy",2,"Good. Anticoagulation plus aspirin is standard; adjust enoxaparin for renal function. P2Y12 timing is individualised (ticagrelor or clopidogrel; avoid routine pretreatment if early invasive planned per ESC).",1],
+["Fibrinolysis",-3,"Harmful in NSTE-ACS; lysis has no benefit and increases bleeding.",0],
+["Discharge with outpatient stress test",-2,"Unsafe in a patient with a dynamic ECG and rising troponin.",0]]},
+{q:"Recurrent ongoing chest pain despite therapy, now with ST depression and BP 140/80. Timing of angiography?",v:{HR:98,BP:"140/80",SpO2:"97%",RR:18},o:[
+["Immediate invasive strategy (&lt;2 h): refractory angina / instability",2,"Correct. Very high-risk features (refractory pain, haemodynamic instability, life-threatening arrhythmia, acute HF, dynamic ST-T changes) mandate immediate angiography.",1],
+["Routine invasive within 72 h",-1,"Too slow for ongoing ischaemia.",0],
+["Conservative strategy only",-2,"Inappropriate for high-risk, refractory ischaemia.",0]]},
+{q:"Which agent is most suitable for ongoing pain while awaiting cath?",v:{HR:98,BP:"140/80",SpO2:"97%",RR:18},o:[
+["IV nitroglycerin infusion titrated to pain and BP, plus beta-blocker if no HF/shock",2,"Appropriate. Nitrates for ischaemia and hypertension; beta-blockers if no contraindication.",1],
+["Immediate NSAID for pain",-2,"NSAIDs increase cardiovascular risk and should be avoided.",0],
+["Sildenafil trial",-3,"No role; contraindicated with nitrates.",0]]}],
+pts:["Use hs-troponin 0/1 h or 0/2 h algorithms with ECG and clinical context.","Immediate invasive (&lt;2 h) for very high-risk NSTE-ACS; early (&lt;24 h) for high risk (e.g. GRACE &gt;140).","Never lyse NSTE-ACS."]},
+{t:"Anterior STEMI with cardiogenic shock",intro:"72M, anterior STEMI 4 h ago, now cold, clammy, confused. Cath lab available.",
+v:{HR:112,BP:"78/50",SpO2:"88%",RR:30},ecg:{s:'d',l:"ECG: anterior ST elevation, tachycardia",c:'#b3261e'},
+steps:[
+{q:"Immediate priority?",o:[
+["Emergent angiography with PCI of the culprit lesion, while resuscitating",2,"Correct. Early revascularisation (culprit-only PCI) is the cornerstone in MI cardiogenic shock (SHOCK, CULPRIT-SHOCK).",1],
+["Thrombolysis",-1,"Lysis is inferior; use only if PCI unavailable.",0],
+["Defer cath until stabilised for 24 h",-2,"Delay worsens outcome.",0]]},
+{q:"Vasopressor choice for ongoing hypotension (MAP 55)?",v:{HR:112,BP:"78/50",SpO2:"90%",RR:28},o:[
+["Norepinephrine as first-line vasopressor, bedside echo, lactate",2,"Good. Norepinephrine is preferred over dopamine (fewer arrhythmias, less mortality in cardiogenic shock). Add dobutamine for low output if needed.",1],
+["Dopamine 10 µg/kg/min",-1,"More arrhythmias than norepinephrine (SOAP II).",0],
+["Large 2 L fluid bolus",-2,"Likely pulmonary oedema (SpO2 88%).",0]]},
+{q:"Despite revascularisation: worsening shock, lactate rising. What next?",v:{HR:120,BP:"82/52",SpO2:"92%",RR:26},o:[
+["Multidisciplinary shock team review; consider mechanical circulatory support (e.g. Impella/VA-ECMO) in selected patients, and exclude mechanical complications",2,"Appropriate. Evidence is strongest for selected use (DanGer Shock: Impella CP improved mortality in STEMI shock). Echo for VSD, papillary muscle rupture, tamponade. Routine IABP is not recommended.",1],
+["Routine IABP for everyone",-1,"IABP-SHOCK II showed no mortality benefit.",0],
+["Start beta-blocker to reduce HR",-3,"Contraindicated in cardiogenic shock.",0]]}],
+pts:["Culprit-only emergency PCI in MI-shock; avoid routine multivessel PCI.","Norepinephrine first line; avoid beta-blockers and large fluid loads.","Look for mechanical complications; use a shock team and consider MCS."]}];
+let ci,si,sc,mx,ans,done;
+const $=id=>document.getElementById(id),app=$("app");
+function home(){ci=si=sc=mx=0;$("sc").textContent="Score: 0";$("cs").textContent="Case –";
+app.innerHTML=`<div class="card"><h2>Learning objectives</h2><ul><li>Triage chest pain: ECG within 10 min, STEMI vs NSTE-ACS.</li><li>Select reperfusion strategy and timing (PCI vs fibrinolysis).</li><li>Recognise RV infarction and avoid nitrate pitfalls.</li><li>Manage ACS complicated by cardiogenic shock.</li></ul><button class="pri" onclick="start()">Begin simulation</button></div>`}
+function start(){ci=0;si=-1;sc=0;mx=0;nextCase()}
+function nextCase(){si=-1;render()}
+function vit(v){return `<div class="vit">${Object.entries(v).map(([k,x])=>`<div class="${(k=="BP"&&parseInt(x)<90)||(k=="SpO2"&&parseInt(x)<92)||(k=="HR"&&(x<55||x>110))?'bad':''}"><span>${k}</span><b>${x}</b></div>`).join("")}</div>`}
+function render(){const c=C[ci];$("cs").textContent=`Case ${ci+1}/${C.length}: ${c.t}`;
+if(si<0){app.innerHTML=`<div class="card"><span class="tag">Case ${ci+1}</span><h2>${c.t}</h2><p>${c.intro}</p>${vit(c.v)}${trace(c.ecg)}<button class="pri" onclick="si=0;render()">Start case</button></div>`;return}
+const s=c.steps[si],v=s.v||c.v;done=0;
+app.innerHTML=`<div class="card"><span class="tag">Step ${si+1}/${c.steps.length}</span>${vit(v)}${trace(c.ecg)}<h3>${s.q}</h3><div id="opts">${s.o.map((o,i)=>`<button onclick="pick(${i})">${o[0]}</button>`).join("")}</div><div id="fb"></div></div>`}
+function pick(i){if(done)return;done=1;const o=C[ci].steps[si].o[i];sc+=o[1];mx+=2;$("sc").textContent="Score: "+sc;
+document.querySelectorAll("#opts button").forEach((b,j)=>{b.disabled=true;if(C[ci].steps[si].o[j][3])b.style.borderWidth="3px"});
+const k=o[1]>=2?"ok":o[1]>=0?"part":"no";
+const last=si==C[ci].steps.length-1&&ci==C.length-1;
+$("fb").innerHTML=`<div class="fb ${k}"><b>${o[1]>0?"+":""}${o[1]} points.</b> ${o[2]}</div><button class="pri" onclick="adv()">${last?"Final debrief":"Continue"}</button>`}
+function adv(){const c=C[ci];if(si<c.steps.length-1){si++;render()}else if(ci<C.length-1){ci++;nextCase()}else debrief()}
+function debrief(){const p=Math.max(0,Math.round(sc/mx*100));$("cs").textContent="Debrief";
+app.innerHTML=`<div class="card"><h2>Final debrief</h2><p><b>Score: ${sc} / ${mx} (${p}%)</b> — ${p>=80?"Excellent decision-making.":p>=50?"Good, review the teaching points.":"Needs review of ACS pathways."}</p>${C.map(c=>`<h3>${c.t}</h3><ul>${c.pts.map(x=>`<li>${x}</li>`).join("")}</ul>`).join("")}<h3>Key take-home points</h3><ul><li>ECG within 10 minutes; diagnose STEMI on ECG, not troponin.</li><li>Time to reperfusion drives outcome; PCI if achievable in 120 min, else lyse.</li><li>Risk-stratify NSTE-ACS and time angiography accordingly.</li><li>Cardiogenic shock: emergent culprit PCI, norepinephrine, shock team, consider MCS.</li></ul><button class="pri" onclick="home()">Restart</button></div>`}
+home();
+</script></body></html>
