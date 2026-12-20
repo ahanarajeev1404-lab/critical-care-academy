@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Critical Care Academy – DKA Management Simulator</title>
+<style>
+:root{--navy:#0b2545;--teal:#0e7c86;--lt:#e6f4f5;--bg:#f4f7fa;--ok:#1b7f3b;--bad:#b3261e;--warn:#8a5a00}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:#16212e;line-height:1.5}
+header{background:linear-gradient(135deg,var(--navy),var(--teal));color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:1.5rem}header p{margin:4px 0 0;opacity:.95}
+main{max-width:980px;margin:0 auto;padding:14px}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 4px #0002;padding:16px;margin-bottom:14px}
+h2{color:var(--navy);margin-top:0;font-size:1.2rem}
+ul{padding-left:20px}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:10px 14px;background:var(--navy);color:#fff}
+button:hover,button:focus{background:var(--teal);outline:2px solid #0b254555}
+.opt{display:block;width:100%;text-align:left;margin:8px 0;background:#fff;color:var(--navy);border:2px solid var(--navy)}
+.opt:hover,.opt:focus{background:var(--lt);color:var(--navy)}
+.opt[disabled]{opacity:.65;cursor:default}
+.bar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;background:var(--navy);color:#fff;padding:10px 14px;border-radius:10px;margin-bottom:14px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:10px 0}
+.v{background:var(--lt);border-radius:8px;padding:8px;text-align:center;border:1px solid #b5dadd}
+.v b{display:block;font-size:1.25rem;color:var(--navy)}.v small{color:#35505a}
+.v.a{background:#fde8e6;border-color:#e6aaa5}.v.a b{color:var(--bad)}
+.fb{margin-top:10px;padding:12px;border-radius:8px;border-left:6px solid}
+.fb.g{background:#e5f5ea;border-color:var(--ok)}.fb.p{background:#fff4dc;border-color:var(--warn)}.fb.b{background:#fde8e6;border-color:var(--bad)}
+.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+svg{max-width:100%}
+footer{text-align:center;padding:16px;background:var(--navy);color:#fff;font-size:.9rem}
+.tag{display:inline-block;background:var(--teal);color:#fff;border-radius:12px;padding:2px 10px;font-size:.8rem}
+</style>
+</head>
+<body>
+<header><h1>Critical Care Academy — DKA Management Simulator</h1><p>Fluids, insulin, potassium and monitoring · for DM Critical Care trainees</p></header>
+<main>
+<div class="card" id="intro">
+<h2>Learning objectives</h2>
+<ul>
+<li>Recognise and classify DKA severity and identify the precipitant.</li>
+<li>Sequence fluid resuscitation, potassium replacement and fixed-rate IV insulin safely (ADA / JBDS principles).</li>
+<li>Monitor ketones, glucose, K⁺ and acid–base; add dextrose at the right time.</li>
+<li>Recognise complications: hypokalaemia, cerebral oedema, euglycaemic DKA, and know when to transition to SC insulin.</li>
+</ul>
+<p>Three cases, each with several decisions. Correct choices score 10, partially correct 4, unsafe 0.</p>
+<button id="start">Start simulation</button>
+</div>
+<div id="sim" hidden>
+<div class="bar"><span id="cs"></span><span id="st"></span><span id="sc"></span></div>
+<div class="card"><div id="stem"></div><div class="grid" id="vit"></div><div id="viz"></div></div>
+<div class="card"><h2 id="q"></h2><div id="opts"></div><div id="fb"></div><div style="margin-top:10px"><button id="next" hidden>Continue ▶</button></div></div>
+</div>
+<div class="card" id="end" hidden></div>
+</main>
+<footer>Educational use only, not a substitute for clinical judgement. · Critical Care Academy</footer>
+<script>
+const $=id=>document.getElementById(id);
+// o: [text, grade(g/p/b), feedback]
+const C=[
+{n:"Case 1: Classic severe DKA",steps:[
+{s:"24-year-old man with type 1 diabetes, 2 days of vomiting, abdominal pain and polyuria; missed insulin. Drowsy but rousable, Kussmaul breathing, dry mucosae. Weight 70 kg.",
+v:{HR:["124"],BP:["92/54"],RR:["30"],"Glucose":["28 mmol/L"],"Ketones":["6.2 mmol/L"],pH:["7.04"],HCO3:["6"],"K⁺":["4.9"]},al:["pH","Ketones","HR"],g:{gl:28,k:4.9,ph:7.04},
+q:"First priority in the initial hour?",o:[
+["Start fixed-rate insulin 0.1 U/kg/h immediately, fluids afterwards","b","Insulin before volume resuscitation risks worsening hypotension and shifting K⁺. Fluids come first."],
+["Isotonic crystalloid (0.9% saline or balanced) ~1 L over the first hour, then guided by volume status; confirm K⁺ before insulin","g","Correct. Initial fluid expansion restores perfusion and lowers glucose/ketones; ADA suggests 500–1000 mL/h for the first 2–4 h as needed. Balanced crystalloids are acceptable and may resolve acidosis faster."],
+["Sodium bicarbonate 100 mmol to correct pH 7.04","b","Bicarbonate is not recommended unless pH &lt;6.9 (ADA) and has no proven benefit otherwise; it can worsen hypokalaemia."],
+["Give 2 L of 5% dextrose to match the glucose","b","Hypotonic/dextrose fluids do not resuscitate and are wrong at this glucose level."]]},
+{s:"After 1 L of fluid: HR 108, BP 106/62. Repeat K⁺ 4.4 mmol/L. Urine output established.",
+v:{HR:["108"],BP:["106/62"],"Glucose":["25"],"K⁺":["4.4"],pH:["7.08"],"Ketones":["5.8"]},al:["pH"],g:{gl:25,k:4.4,ph:7.08},
+q:"Insulin and potassium plan?",o:[
+["Fixed-rate IV insulin 0.1 U/kg/h (≈7 U/h) and add potassium 20–30 mmol/L to fluids","g","Correct. With K⁺ 3.5–5.3 mmol/L start insulin and add 20–30 mmol K⁺ per litre to keep K⁺ 4–5 (ADA). JBDS: 0.1 U/kg/h fixed rate."],
+["Insulin sliding scale subcutaneously","b","IV fixed-rate insulin is standard for severe DKA; SC is inadequate with poor perfusion."],
+["Insulin infusion with no potassium since K⁺ is normal","p","Total body K⁺ is depleted; insulin will drop serum K⁺. Replace once K⁺ &lt;5.3 and urine output is adequate."],
+["Withhold insulin until pH &gt;7.2","b","Insulin is essential to stop ketogenesis."]]},
+{s:"4 hours later: glucose has fallen to 13.5 mmol/L, ketones 2.8 mmol/L, pH 7.21, K⁺ 4.3. Insulin still running at 7 U/h.",
+v:{"Glucose":["13.5"],"Ketones":["2.8"],pH:["7.21"],"K⁺":["4.3"],HR:["92"],BP:["118/70"]},al:[],g:{gl:13.5,k:4.3,ph:7.21},
+q:"Next step?",o:[
+["Stop the insulin as glucose is near normal","b","Ketosis persists; stopping insulin risks recurrent DKA."],
+["Continue insulin, add 10% dextrose (125 mL/h) alongside saline once glucose &lt;14 mmol/L (ADA ~11–14), keep hourly monitoring","g","Correct. Glucose falls before ketones clear; add dextrose and continue insulin until ketones &lt;0.6 mmol/L and pH &gt;7.3."],
+["Double the insulin rate","p","Not needed and raises hypoglycaemia/hypokalaemia risk; adjust only if ketones fall &lt;0.5 mmol/L/h."],
+["Switch to SC insulin now","b","Resolution criteria not met (pH, ketones). Overlap SC basal insulin only after resolution and eating."]]}]},
+{n:"Case 2: Hypokalaemia at presentation",steps:[
+{s:"38-year-old woman with type 1 diabetes, vomiting for 3 days. Weak, cramping. Glucose 22 mmol/L, ketones 4.8, pH 7.12. K⁺ is 2.8 mmol/L. ECG: U waves, flat T waves.",
+v:{"K⁺":["2.8"],"Glucose":["22"],"Ketones":["4.8"],pH:["7.12"],HR:["112"],BP:["100/60"]},al:["K⁺"],g:{gl:22,k:2.8,ph:7.12},ecg:1,
+q:"What do you do about insulin?",o:[
+["Start insulin immediately at 0.1 U/kg/h","b","With K⁺ &lt;3.3 mmol/L insulin can precipitate arrhythmia, respiratory muscle weakness and arrest."],
+["Hold insulin; give IV K⁺ (10–20 mmol/h, cardiac monitoring) with fluids until K⁺ ≥3.3 mmol/L, then start insulin","g","Correct (ADA). Replace K⁺ first (ADA: 20–30 mmol/h in this scenario via a monitored setting, central line preferred for higher rates); start insulin once K⁺ ≥3.3."],
+["Give bicarbonate to push potassium into cells","b","Bicarbonate lowers K⁺ further and is not indicated at pH 7.12."],
+["Give insulin with a 50 mL dextrose bolus","b","This does not address the hypokalaemia and worsens risk."]]},
+{s:"After 2 hours of potassium replacement: K⁺ 3.6 mmol/L, ECG normalising, BP 110/68. Glucose 19.",
+v:{"K⁺":["3.6"],"Glucose":["19"],pH:["7.15"],HR:["100"],BP:["110/68"]},al:[],g:{gl:19,k:3.6,ph:7.15},
+q:"Now what?",o:[
+["Start fixed-rate insulin 0.1 U/kg/h and continue K⁺ in fluids, checking K⁺ every 1–2 h","g","Correct. K⁺ ≥3.3 allows insulin; keep K⁺ 4–5 mmol/L."],
+["Keep withholding insulin until K⁺ is above 5","b","Unnecessarily delays treatment; ketosis continues."],
+["Stop potassium as the level is improving","p","Ongoing insulin will lower K⁺; continue replacement."]]},
+{s:"Next morning she is eating. Ketones 0.4, pH 7.34, bicarbonate 20. Still on IV insulin.",
+v:{Ketones:["0.4"],pH:["7.34"],HCO3:["20"],"K⁺":["4.4"],"Glucose":["9"]},al:[],g:{gl:9,k:4.4,ph:7.34},
+q:"How to transition?",o:[
+["Stop IV insulin and give SC insulin at the next meal","b","Stopping IV insulin without overlap risks rebound ketosis (short half-life)."],
+["Give SC basal (and prandial) insulin, continue IV insulin for 1–2 h overlap, then stop","g","Correct. Overlap with SC long-acting insulin and meal-time insulin; arrange diabetes team review and precipitant search."],
+["Continue IV insulin for 48 h","p","Prolonged IV therapy is unnecessary once resolved."]]}]},
+{n:"Case 3: Complications and traps",steps:[
+{s:"19-year-old woman on an SGLT2 inhibitor (type 2 diabetes), nausea and malaise after fasting. Glucose 11 mmol/L, ketones 5.1, pH 7.10, HCO3 6.",
+v:{"Glucose":["11"],"Ketones":["5.1"],pH:["7.10"],HCO3:["6"],"K⁺":["4.1"],HR:["110"]},al:["pH","Ketones"],g:{gl:11,k:4.1,ph:7.10},
+q:"Interpretation and management?",o:[
+["Not DKA because glucose &lt;14; observe and encourage oral fluids","b","This is euglycaemic DKA (SGLT2i). Ketones and pH define DKA."],
+["Euglycaemic DKA: stop the SGLT2 inhibitor, IV fluids, fixed-rate insulin with 10% dextrose concurrently, K⁺ replacement","g","Correct. Glucose is low so dextrose is given from the start with insulin, and treatment continues until ketones clear."],
+["Insulin alone without dextrose","p","High hypoglycaemia risk; dextrose is needed alongside insulin."],
+["Bicarbonate infusion","b","Not indicated at pH ≥6.9."]]},
+{s:"A 16-year-old with DKA is being treated. After 6 h he develops headache, becomes agitated then drowsy, HR 52, BP 150/90. Sodium falling, glucose 14.",
+v:{HR:["52"],BP:["150/90"],GCS:["10"],"Glucose":["14"],"Na⁺":["Falling"]},al:["HR","BP","GCS"],g:{gl:14,k:4.0,ph:7.25},
+q:"Suspected cerebral oedema. Immediate action?",o:[
+["Reduce fluids, give hypertonic saline 3% (2.5–5 mL/kg over 10–15 min) or mannitol 0.5–1 g/kg, head up, call for senior/neurocritical care","g","Correct. Treat immediately without waiting for imaging. Mannitol 0.5–1 g/kg or 3% saline 2.5–5 mL/kg; reduce fluid rate; secure airway if needed."],
+["Increase insulin to lower glucose faster","b","Rapid osmolar shifts contribute to oedema; this worsens it."],
+["Perform CT before any treatment","b","Treatment should not be delayed for imaging."],
+["Give 2 L of 0.45% saline bolus","b","Hypotonic fluid worsens cerebral oedema."]]},
+{s:"The patient has improved after treatment. At discharge planning you review teaching points.",
+v:{GCS:["15"],"Glucose":["8"],Ketones:["0.3"],pH:["7.36"]},al:[],g:{gl:8,k:4.2,ph:7.36},
+q:"Which is the best DKA resolution criterion set?",o:[
+["Glucose &lt;10 mmol/L only","b","Glucose alone is unreliable."],
+["Ketones &lt;0.6 mmol/L and venous pH &gt;7.3 (bicarbonate ≥15 per ADA)","g","Correct. Per JBDS: ketones &lt;0.6 and pH &gt;7.3."],
+["Normal potassium only","b","Does not indicate resolved ketoacidosis."]]}]}];
+let ci,si,sc,ans;
+function gauge(g,ecg){const x=Math.min(260,g.gl*8);return `<svg width="320" height="92" viewBox="0 0 320 92" role="img" aria-label="Glucose and potassium bars"><rect x="50" y="8" width="260" height="18" fill="#e6f4f5"/><rect x="50" y="8" width="${x}" height="18" fill="#0e7c86"/><text x="0" y="22" font-size="12">Gluc</text><text x="54" y="22" font-size="11" fill="#fff">${g.gl} mmol/L</text><rect x="50" y="36" width="260" height="18" fill="#e6f4f5"/><rect x="50" y="36" width="${g.k*40}" height="18" fill="${g.k<3.5?'#b3261e':'#0b2545'}"/><text x="0" y="50" font-size="12">K⁺</text><text x="54" y="50" font-size="11" fill="#fff">${g.k}</text><rect x="50" y="64" width="260" height="18" fill="#e6f4f5"/><rect x="50" y="64" width="${Math.max(0,(g.ph-6.8)/0.7*260)}" height="18" fill="${g.ph<7.1?'#b3261e':'#0e7c86'}"/><text x="0" y="78" font-size="12">pH</text><text x="54" y="78" font-size="11" fill="#fff">${g.ph}</text></svg>`}
+function load(){const c=C[ci],s=c.steps[si];$('cs').textContent=c.n;$('st').textContent=`Step ${si+1}/${c.steps.length}`;$('sc').textContent=`Score: ${sc}`;
+$('stem').innerHTML=`<span class="tag">${c.n}</span><p>${s.s}</p>`;
+$('vit').innerHTML=Object.entries(s.v).map(([k,v])=>`<div class="v${s.al.includes(k)?' a':''}"><b>${v[0]}</b><small>${k}</small></div>`).join('');
+$('viz').innerHTML=gauge(s.g);$('q').textContent=s.q;$('fb').innerHTML='';$('next').hidden=true;ans=false;
+$('opts').innerHTML='';s.o.forEach((o,i)=>{const b=document.createElement('button');b.className='opt';b.innerHTML=o[0];b.onclick=()=>pick(i);$('opts').appendChild(b)})}
+function pick(i){if(ans)return;ans=true;const o=C[ci].steps[si].o[i],pts={g:10,p:4,b:0}[o[1]];sc+=pts;maxHit+=1;
+document.querySelectorAll('.opt').forEach(b=>b.disabled=true);
+$('fb').innerHTML=`<div class="fb ${o[1]}"><b>${{g:'Correct',p:'Partially correct',b:'Unsafe / incorrect'}[o[1]]} (+${pts})</b><br>${o[2]}</div>`;
+$('sc').textContent=`Score: ${sc}`;$('next').hidden=false;$('next').textContent='Continue ▶'}
+let maxHit=0;
+$('next').onclick=()=>{si++;if(si>=C[ci].steps.length){ci++;si=0}if(ci>=C.length)return fin();load()};
+function fin(){let t=C.reduce((a,c)=>a+c.steps.length,0)*10;$('sim').hidden=true;$('end').hidden=false;
+$('end').innerHTML=`<h2>Final debrief</h2><p><b>Score: ${sc} / ${t}</b> (${Math.round(sc/t*100)}%) — ${sc>=t*.8?'Excellent':sc>=t*.6?'Good, review the missed points':'Needs revision'}</p><ul>
+<li>Fluids first: isotonic crystalloid, then adjust to volume status.</li>
+<li>Check K⁺ before insulin: &lt;3.3 mmol/L hold insulin and replace; 3.3–5.3 give 20–30 mmol per litre; &gt;5.3 monitor.</li>
+<li>Fixed-rate IV insulin 0.1 U/kg/h; add dextrose when glucose falls below ~14 mmol/L (ADA) and continue until ketones clear.</li>
+<li>Bicarbonate only if pH &lt;6.9 (ADA).</li>
+<li>Monitor hourly capillary glucose and ketones, and K⁺, pH and bicarbonate every 2–4 h.</li>
+<li>Resolution: ketones &lt;0.6 mmol/L and pH &gt;7.3; overlap SC insulin before stopping IV insulin.</li>
+<li>Euglycaemic DKA (SGLT2i): treat with dextrose plus insulin; stop the drug.</li>
+<li>Cerebral oedema (especially in children/young): hypertonic saline or mannitol immediately.</li></ul>
+<button id="rs">Restart</button>`;$('rs').onclick=start}
+function start(){ci=0;si=0;sc=0;$('intro').hidden=true;$('end').hidden=true;$('sim').hidden=false;load();scrollTo(0,0)}
+$('start').onclick=start;
+</script>
+</body>
+</html>
