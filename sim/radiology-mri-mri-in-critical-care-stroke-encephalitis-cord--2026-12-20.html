@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Critical Care Academy – MRI in Critical Care Simulation</title>
+<style>
+:root{--n:#0b2545;--t:#0f8b8d;--l:#e8f4f4;--g:#1b7f3b;--r:#b3261e;--a:#8a5a00}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#f3f7f9;color:#14213d;line-height:1.5}
+header{background:linear-gradient(120deg,var(--n),#124e66);color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:1.4rem}header p{margin:4px 0 0;color:#cfe9ea}
+main{max-width:980px;margin:auto;padding:14px}
+.card{background:#fff;border:1px solid #d3e0e6;border-radius:12px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h2{color:var(--n);margin-top:0}h3{color:var(--t);margin:.2em 0}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--t);background:#fff;color:var(--n);padding:10px 14px;text-align:left}
+button:hover:not(:disabled){background:var(--l)}button:focus-visible{outline:3px solid #f2a900}
+.pri{background:var(--n);color:#fff;border-color:var(--n);text-align:center}.pri:hover{background:var(--t)!important;color:#fff}
+.opts{display:grid;gap:8px;margin-top:10px}.opts button:disabled{cursor:default;opacity:.85}
+.ok{border-color:var(--g)!important;background:#e6f5ea!important}.bad{border-color:var(--r)!important;background:#fdecea!important}.part{border-color:var(--a)!important;background:#fff4dc!important}
+.bar{position:sticky;top:0;z-index:5;background:var(--n);color:#fff;padding:8px 16px;display:flex;justify-content:space-between;font-weight:600}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.vit{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.vit div{background:var(--l);border-radius:8px;padding:6px;text-align:center;font-size:.85rem}.vit b{display:block;font-size:1.1rem;color:var(--n)}.vit .w b{color:var(--r)}
+.fb{margin-top:12px;padding:12px;border-left:5px solid var(--t);background:var(--l);border-radius:6px}
+.tp{margin-top:6px;font-size:.93rem}svg{width:100%;max-width:340px;background:#000;border-radius:10px;display:block;margin:auto}
+.cap{text-align:center;font-size:.8rem;color:#455}footer{text-align:center;padding:16px;font-size:.85rem;color:#fff;background:var(--n)}
+ul{padding-left:20px}.cases button{width:100%;margin-bottom:8px}
+</style></head><body>
+<div class="bar"><span>Critical Care Academy</span><span id="sc" aria-live="polite">Score: 0</span></div>
+<header><h1>MRI in Critical Care: Stroke, Encephalitis, Cord Compression</h1><p>Interactive simulation for DM Critical Care trainees</p></header>
+<main id="app"></main>
+<footer>Educational use only, not a substitute for clinical judgement.</footer>
+<script>
+const $=id=>document.getElementById(id);
+// img: k=type, les=[x,y,r] lesions, cap=caption
+const C=[
+{t:"Wake-up stroke",intro:"68-year-old man found at 07:00 with right hemiparesis and aphasia. Last seen well at 21:00 the previous night. NIHSS 14.",
+S:[
+{x:"Arrival 07:30. Glucose 6.8 mmol/L, non-contrast CT shows no haemorrhage and no established infarct. Onset time is unknown (last known well ~10.5 h). What next?",v:{BP:"172/96",HR:"88 AF",SpO2:"96%",GCS:"13",Glu:"6.8",NIHSS:"14"},img:{k:"brain",les:[],cap:"CT: no haemorrhage"},
+o:[["Reject thrombolysis: outside the 4.5 h window",0,"Missed opportunity. For unknown onset, advanced imaging can select patients regardless of the clock.","MRI DWI-FLAIR mismatch (WAKE-UP) and perfusion-based selection (EXTEND) allow treatment of unknown-onset stroke."],
+["Urgent MRI: DWI, FLAIR, and MRA/perfusion if available, without delaying the pathway",3,"Correct. DWI-positive/FLAIR-negative suggests onset likely <4.5 h, so the tissue clock is favourable.","Keep door-to-needle times short. MRI should not delay treatment when CT-based eligibility is already clear."],
+["Give aspirin and admit to ICU",1,"Antiplatelet therapy is wrong before excluding reperfusion therapy. Withhold antithrombotics until after lysis decisions.","Large-vessel occlusion with disabling deficit is a thrombectomy candidate."]]},
+{x:"MRI: DWI hyperintensity in the left MCA territory with no matching FLAIR change (mismatch). MRA shows left M1 occlusion. No contraindications. BP 172/96.",v:{BP:"172/96",HR:"88 AF",SpO2:"96%",GCS:"13",Glu:"6.8",NIHSS:"14"},img:{k:"brain",les:[[120,100,24]],cap:"DWI: left MCA infarct core"},
+o:[["IV thrombolysis (alteplase 0.9 mg/kg, max 90 mg; 10% bolus, rest over 60 min; or tenecteplase 0.25 mg/kg, max 25 mg) and urgent thrombectomy referral",3,"Correct. Mismatch supports lysis, and M1 occlusion needs endovascular therapy; do not wait for lysis response.","Pre-lysis BP must be <185/110 mmHg. After lysis or thrombectomy, keep BP per protocol (<180/105 after lysis)."],
+["Thrombolysis alone; no vessel imaging action",1,"Lysis is right, but M1 occlusion responds poorly to lysis alone. Thrombectomy is the standard of care.","Bridging therapy is used where eligible; do not delay thrombectomy."],
+["Wait for repeat MRI at 24 h",0,"Harmful delay. Each hour of untreated LVO costs viable penumbra.","Time is brain, even with imaging selection."]]},
+{x:"Post-lysis 3 h: sudden headache, vomiting, GCS falls to 9. BP 198/110. What now?",v:{BP:"198/110",HR:"96",SpO2:"95%",GCS:"9",Glu:"7.0",NIHSS:"20"},img:{k:"brain",les:[[120,100,24],[130,110,13]],cap:"Possible haemorrhagic transformation"},
+o:[["Stop infusion if running, urgent CT, protect airway, check coagulation/fibrinogen, and treat BP",3,"Correct. Suspected symptomatic ICH needs an immediate CT, with reversal per local protocol (e.g. cryoprecipitate/tranexamic acid) and neurosurgical input.","MRI GRE/SWI is sensitive for microbleeds and haemorrhage, but CT is faster in an unstable patient."],
+["Order MRI SWI first",1,"MRI is sensitive but slow and unsuitable for a deteriorating patient needing airway control.","Use the fastest safe modality."],
+["Give heparin for the clot",0,"Dangerous; anticoagulation would worsen haemorrhage.","Avoid antithrombotics."]]}]},
+{t:"Encephalitis",intro:"34-year-old woman: 3 days of fever and headache, now confusion and one generalised seizure. Temp 38.9 °C.",
+S:[
+{x:"GCS 12, no focal weakness, mild neck stiffness. CT head is normal. MRI slot is in 2 h, LP not yet done. What is your first move?",v:{BP:"118/70",HR:"112",SpO2:"97%",GCS:"12",Temp:"38.9",WCC:"13"},img:{k:"brain",les:[],cap:"CT: normal"},
+o:[["Start IV aciclovir 10 mg/kg q8h now (plus meningitis cover if bacterial suspected), then MRI/LP",3,"Correct. Empirical aciclovir must not wait for MRI or CSF; mortality rises with delay.","Adjust aciclovir to renal function and hydrate well to avoid crystal nephropathy."],
+["Wait for MRI and LP results before treatment",0,"Dangerous delay in presumed HSV encephalitis.","Treat first when suspicion is high."],
+["Oral antivirals and observation",0,"Inadequate. Severe encephalitis needs IV therapy.","Use IV aciclovir for suspected HSV."]]},
+{x:"MRI: FLAIR/DWI hyperintensity in the left medial temporal lobe and insula with mild swelling. LP: lymphocytic pleocytosis, raised protein, normal glucose.",v:{BP:"122/74",HR:"104",SpO2:"97%",GCS:"12",Temp:"38.4",WCC:"13"},img:{k:"brain",les:[[118,138,18],[108,126,10]],cap:"FLAIR: temporal hyperintensity"},
+o:[["Continue aciclovir, send CSF HSV PCR, and arrange EEG; repeat PCR at days 3–7 if the first is negative",3,"Correct. Early PCR can be falsely negative, and MRI pattern supports HSV. Typical course is 14–21 days with confirmation of clearance on repeat PCR per local practice.","Consider autoimmune encephalitis (e.g. anti-NMDAR) if HSV PCR is negative or the patient relapses."],
+["Stop aciclovir because MRI is non-specific",0,"MRI abnormalities are not definitive, and stopping treatment is dangerous.","Stop only with a confirmed alternative diagnosis and negative PCR with a compatible course."],
+["Start high-dose steroids alone",0,"Steroids alone leave HSV untreated; immunotherapy only after infection is excluded or alongside antivirals in selected cases.","Keep the antiviral active."]]},
+{x:"Day 2: another seizure, then GCS 8 with a dilated left pupil. What do you do?",v:{BP:"150/82",HR:"60",SpO2:"94%",GCS:"8",Temp:"38.1",Pupil:"L fixed"},img:{k:"brain",les:[[118,138,22],[104,120,14]],cap:"Swelling with midline shift"},
+o:[["Secure airway, treat seizure (benzodiazepine, then antiseizure load), manage ICP, repeat imaging, and call neurosurgery",3,"Correct. Temporal herniation risk requires ICP measures such as head-up position, hyperosmolar therapy, and airway control.","Maintain normocapnia except as a brief bridge for herniation."],
+["Observe and recheck in 6 h",0,"Unsafe with signs of herniation.","Act immediately."],
+["Restart oral antiseizure therapy",1,"Inadequate. The patient is unstable with likely raised ICP.","Escalate care."]]}]},
+{t:"Cord compression",intro:"62-year-old man with known prostate cancer: 1 week of thoracic back pain, now leg weakness and urinary retention.",
+S:[
+{x:"Power 3/5 in both legs, sensory level around T8, and a palpable bladder. Which pathway is best?",v:{BP:"136/80",HR:"92",SpO2:"98%",Power:"3/5",Level:"~T8",Pain:"8/10"},img:{k:"spine",les:[],cap:"Whole-spine MRI pending"},
+o:[["Immediate dexamethasone (10 mg IV, then ~16 mg/day in divided doses), flat or spinal precautions, and emergency whole-spine MRI",3,"Correct. With neurological deficit, scan urgently (immediately where possible) and image the whole spine because skip lesions are common.","Do not delay MRI for biopsy or tumour markers."],
+["Routine outpatient MRI next week",0,"Delay risks permanent paraplegia.","Established deficits require emergency imaging."],
+["Lumbar spine MRI only",1,"Incomplete. Whole-spine imaging is advised because of multilevel disease.","Gadolinium is helpful for tumour/abscess assessment."]]},
+{x:"Before transfer to MRI, the patient mentions an older cardiac device. What do you do?",v:{BP:"136/80",HR:"92",SpO2:"98%",Power:"3/5",Level:"~T8",Pain:"7/10"},img:{k:"room",les:[],cap:"MRI safety screening"},
+o:[["Pause for formal MRI safety screening: identify the device/model and MR-conditional status, involve radiology/cardiology, and use CT myelography/CT as an alternative if unsafe",3,"Correct. Screening is mandatory and must not be skipped even in emergencies; an alternative route avoids harm.","Never assume compatibility. Many modern devices are MR-conditional with specific protocols."],
+["Send immediately; emergencies override screening",0,"Unsafe. Heating, lead dysfunction, and device failure are real risks.","Emergency does not cancel safety checks."],
+["Cancel imaging and treat empirically",1,"Too conservative; alternatives exist.","Find a safe imaging route."]]},
+{x:"MRI shows T8 vertebral metastasis with epidural soft-tissue compression and cord signal change. What is the definitive plan?",v:{BP:"134/78",HR:"88",SpO2:"98%",Power:"3/5",Level:"T8",Pain:"6/10"},img:{k:"spine",les:[[8,1]],cap:"T2 sagittal: T8 cord compression"},
+o:[["Same-day spinal surgery and oncology discussion: decompression/stabilisation then radiotherapy, or urgent radiotherapy if unsuitable for surgery",3,"Correct. Multidisciplinary urgent decision-making based on prognosis, stability, and deficit.","Consider VTE prophylaxis and bladder care; monitor steroid hyperglycaemia."],
+["Wait for tissue diagnosis first",0,"Delay worsens outcome.","Treat the compression urgently."],
+["Bed rest and analgesia only",0,"Does not address the compression.","Deficit reversibility falls with time."]]}]},
+{t:"MRI safety in a ventilated patient",intro:"28-year-old intubated after severe TBI, GCS 6 on sedation. Persistent low GCS despite a CT with minimal changes; team requests MRI for diffuse axonal injury.",
+S:[
+{x:"ICP is 14 mmHg, MAP 85, and he is on propofol, noradrenaline, and a fentanyl infusion. How do you prepare?",v:{MAP:"85",HR:"78",SpO2:"99%",ICP:"14",EtCO2:"4.8 kPa",PEEP:"5"},img:{k:"room",les:[],cap:"Zone IV: strong magnet"},
+o:[["Confirm indication and stability, complete safety screening, use an MR-conditional ventilator, monitors, and pumps, remove all ferromagnetic items, and be accompanied by trained staff",3,"Correct. Checklists, MR-conditional equipment, and a trained transport team are essential.","Check ICP monitor/EVD compatibility before the scan."],
+["Take standard ICU ventilator and pumps into the scanner",0,"Ferromagnetic equipment may become a projectile.","Only MR-conditional equipment belongs in zone IV."],
+["Skip MRI because it is never safe in ventilated patients",1,"Too restrictive. Ventilated patients can be scanned safely with preparation.","Risk-benefit decision."]]},
+{x:"During the scan SpO2 falls to 70% and the ventilator alarms. Then he arrests (pulseless VT).",v:{MAP:"–",HR:"VT",SpO2:"70%",ICP:"–",EtCO2:"low",PEEP:"–"},img:{k:"room",les:[],cap:"Emergency in zone IV"},
+o:[["Stop the scan, start CPR if pulseless, move him out of zone IV to a safe area, and then defibrillate with the resuscitation team",3,"Correct. Do not bring a crash trolley or defibrillator into the magnet room. The magnet is always on; quench only for someone pinned.","Practise MRI emergency drills."],
+["Bring the crash trolley and defibrillate in the scanner",0,"Serious projectile risk.","Remove the patient from zone IV first."],
+["Quench the magnet first",1,"Quenching takes time and is hazardous. It is not the first step for cardiac arrest.","Use it only for life-threatening entrapment."]]}]}
+];
+let st={c:-1,s:0,sc:0,mx:0,a:false,log:[]};
+function img(i){let h='<svg viewBox="0 0 240 240" role="img" aria-label="'+i.cap+'"><rect width="240" height="240" fill="#050b12"/>';
+ if(i.k=='brain'){h+='<ellipse cx="120" cy="120" rx="95" ry="105" fill="#2b3a44" stroke="#9fb3bf" stroke-width="5"/><ellipse cx="120" cy="120" rx="82" ry="92" fill="#6f8794"/><path d="M120 30v180" stroke="#2b3a44" stroke-width="3"/><path d="M100 95q20-15 40 0l-5 40q-15 8-30 0z" fill="#0b141a"/>';
+  i.les.forEach(l=>h+='<circle cx="'+l[0]+'" cy="'+l[1]+'" r="'+l[2]+'" fill="#fff" opacity=".92"/>')}
+ else if(i.k=='spine'){for(let n=0;n<12;n++)h+='<rect x="90" y="'+(14+n*19)+'" width="50" height="15" rx="4" fill="#a9bcc7"/>';
+  h+='<path d="M165 8Q168 120 165 232" stroke="#5c7380" stroke-width="2" fill="none"/><rect x="150" y="10" width="12" height="220" rx="6" fill="#d9e5ea"/>';
+  if(i.les.length)h+='<rect x="86" y="'+(14+7*19)+'" width="58" height="17" rx="4" fill="#ffd166"/><rect x="146" y="'+(14+7*19-4)+'" width="22" height="24" fill="#e76f51"/><rect x="150" y="'+(14+7*19)+'" width="12" height="14" rx="3" fill="#fff"/><text x="172" y="'+(14+7*19+12)+'" fill="#fff" font-size="12">T8</text>'}
+ else h+='<circle cx="120" cy="120" r="100" fill="none" stroke="#e63946" stroke-width="3" stroke-dasharray="8 6"/><circle cx="120" cy="120" r="48" fill="#26323b" stroke="#9fb3bf" stroke-width="6"/><rect x="104" y="108" width="75" height="22" rx="10" fill="#0f8b8d"/><text x="120" y="228" fill="#fff" font-size="13" text-anchor="middle">MAGNET ALWAYS ON</text>';
+ return h+'</svg><div class="cap">'+i.cap+'</div>'}
+function vit(v){return'<div class="vit">'+Object.entries(v).map(([k,x])=>'<div><span>'+k+'</span><b>'+x+'</b></div>').join('')+'</div>'}
+function home(){st={c:-1,s:0,sc:0,mx:0,a:false,log:[]};$('sc').textContent='Score: 0';
+ $('app').innerHTML='<div class="card"><h2>Learning objectives</h2><ul><li>Select MRI sequences (DWI, FLAIR, MRA, SWI, T2 sagittal) for critical neurological emergencies.</li><li>Use DWI-FLAIR mismatch and vessel imaging to guide reperfusion in stroke.</li><li>Recognise MRI patterns of HSV encephalitis and treat before confirmation.</li><li>Manage suspected metastatic cord compression with timely imaging and steroids.</li><li>Apply MRI safety principles for unstable and ventilated patients.</li></ul></div><div class="card cases"><h2>Choose a case</h2>'+C.map((c,i)=>'<button onclick="go('+i+')"><b>Case '+(i+1)+': '+c.t+'</b><br>'+c.intro+'</button>').join('')+'</div>'}
+function go(i){st.c=i;st.s=0;st.a=false;draw()}
+function draw(){let c=C[st.c],s=c.S[st.s];st.a=false;
+ $('app').innerHTML='<div class="card"><h3>Case '+(st.c+1)+': '+c.t+' · Step '+(st.s+1)+'/'+c.S.length+'</h3><p>'+(st.s?'':'<i>'+c.intro+'</i><br>')+s.x+'</p><div class="grid"><div>'+vit(s.v)+'<div class="opts" id="o">'+s.o.map((o,i)=>'<button onclick="pick('+i+')">'+o[0]+'</button>').join('')+'</div></div><div>'+img(s.img)+'</div></div><div id="f"></div></div>'}
+function pick(i){if(st.a)return;st.a=true;let s=C[st.c].S[st.s],o=s.o[i],m=Math.max(...s.o.map(x=>x[1]));
+ st.sc+=o[1];st.mx+=m;$('sc').textContent='Score: '+st.sc+' / '+st.mx;
+ [...$('o').children].forEach((b,j)=>{b.disabled=true;b.className=s.o[j][1]==m?'ok':(j==i?(o[1]?'part':'bad'):'')});
+ let last=st.s==C[st.c].S.length-1;
+ $('f').innerHTML='<div class="fb"><b>'+(o[1]==m?'Best choice (+'+o[1]+')':o[1]?'Partly right (+'+o[1]+')':'Unsafe or ineffective (0)')+'</b><br>'+o[2]+'<div class="tp"><b>Teaching point:</b> '+o[3]+'</div></div><p><button class="pri" onclick="nx()">'+(last?'Finish case':'Next step')+'</button></p>';
+ $('f').scrollIntoView({behavior:'smooth',block:'nearest'})}
+function nx(){if(++st.s<C[st.c].S.length)draw();else{st.log.push(st.c);
+ $('app').innerHTML='<div class="card"><h2>Case complete</h2><p>Running score: <b>'+st.sc+' / '+st.mx+'</b></p><p><button class="pri" onclick="home()">Choose another case</button> <button class="pri" onclick="debrief()">Final debrief</button></p></div>'}}
+function debrief(){let p=st.mx?Math.round(100*st.sc/st.mx):0;
+ $('app').innerHTML='<div class="card"><h2>Final debrief</h2><p>Final score: <b>'+st.sc+' / '+st.mx+' ('+p+'%)</b> – '+(p>=80?'Excellent judgement.':p>=60?'Good; review missed points.':'Review the key points below.')+'</p><h3>Key take-home points</h3><ul><li><b>Stroke:</b> DWI-FLAIR mismatch and vessel/perfusion imaging can select unknown-onset patients for lysis; LVO needs thrombectomy. Do not delay treatment for imaging when it is not needed.</li><li><b>Encephalitis:</b> start aciclovir 10 mg/kg IV q8h immediately. MRI shows medial temporal FLAIR/DWI change; early CSF PCR may be falsely negative.</li><li><b>Cord compression:</b> deficit means urgent whole-spine MRI, dexamethasone, and multidisciplinary surgery/radiotherapy decisions.</li><li><b>MRI safety:</b> screen every patient, use MR-conditional equipment, and resuscitate outside zone IV. The magnet is always on.</li><li>Choose the safest effective imaging for unstable patients; CT remains faster for acute haemorrhage and airway-threatening situations.</li></ul><p><button class="pri" onclick="home()">Restart</button></p></div>'}
+home();
+</script></body></html>
