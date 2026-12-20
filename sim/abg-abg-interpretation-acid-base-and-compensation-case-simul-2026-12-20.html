@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Critical Care Academy – ABG Interpretation Simulator</title>
+<style>
+:root{--n:#0b2545;--n2:#13315c;--t:#0e8c8c;--t2:#d9f2f1;--bg:#f2f6fa;--r:#b3261e;--g:#1b7f3b;--a:#8a5a00}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#14213d}
+header{background:linear-gradient(135deg,var(--n),var(--n2));color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:1.4rem}
+header p{margin:4px 0 0;color:#cfe9ea;font-size:.95rem}
+main{max-width:980px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid #d5dfe9;border-radius:10px;padding:14px;margin:12px 0;box-shadow:0 1px 3px #0b25451a}
+h2{color:var(--n);margin:.2em 0 .5em;font-size:1.2rem}
+h3{color:var(--n2);margin:.2em 0 .4em;font-size:1.05rem}
+ul{margin:.3em 0;padding-left:1.2em}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--n);color:#fff;border-radius:10px;padding:10px 14px}
+.bar b{font-size:1.1rem}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--t);background:#fff;color:var(--n);padding:10px 14px;text-align:left}
+button:hover:not(:disabled){background:var(--t2)}
+button:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+button.p{background:var(--t);color:#fff;border-color:#08686a;text-align:center;font-weight:600}
+button.p:hover{background:#0a6f6f}
+button.r{background:#fff;color:#fff;background:#2f4b73;border-color:#fff;text-align:center;padding:6px 12px}
+.cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.cases button{display:block;width:100%;min-height:96px}
+.cases small{display:block;color:#42536b}
+.opts{display:grid;gap:8px;margin:10px 0}
+.opts button:disabled{cursor:default;opacity:1}
+.ok{background:#e3f5e8!important;border-color:var(--g)!important}
+.bad{background:#fde8e6!important;border-color:var(--r)!important}
+.fb{border-left:5px solid var(--t);background:var(--t2);padding:10px 12px;border-radius:6px;margin-top:10px}
+.fb.w{border-color:var(--r);background:#fde8e6}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px}
+.m{background:#f2f6fa;border:1px solid #d5dfe9;border-radius:8px;padding:6px 8px}
+.m span{display:block;font-size:.75rem;color:#42536b;text-transform:uppercase}
+.m b{font-size:1.2rem}
+.hi{color:var(--r)}.lo{color:#0b4fa8}.no{color:var(--g)}
+.tag{display:inline-block;background:var(--t2);color:#064b4b;border-radius:12px;padding:1px 9px;font-size:.8rem;font-weight:600}
+footer{text-align:center;padding:16px;font-size:.88rem;color:#fff;background:var(--n);margin-top:20px}
+.hide{display:none}
+svg{width:100%;height:auto;max-height:90px}
+</style>
+</head>
+<body>
+<header>
+<h1>Critical Care Academy · ABG Interpretation Simulator</h1>
+<p>Acid–base disorders and compensation: a case-based simulation for DM Critical Care trainees</p>
+</header>
+<main>
+<div class="bar"><span>Score: <b id="sc">0</b> / <span id="mx">0</span></span><span>Cases completed: <b id="dn">0</b>/4</span><button class="r" id="rs">Restart</button></div>
+
+<section id="home">
+<div class="card"><h2>Learning objectives</h2>
+<ul>
+<li>Apply a systematic ABG approach: pH, primary process, compensation, anion gap, delta ratio, clinical fit.</li>
+<li>Use compensation rules (Winter's formula, acute vs chronic respiratory changes, metabolic alkalosis) to detect mixed disorders.</li>
+<li>Link ABG findings to guideline-based management (JBDS/ADA for DKA, BTS/GOLD for COPD, EXTRIP/toxicology for salicylate).</li>
+</ul>
+<p><span class="tag">Reference</span> Normal: pH 7.35–7.45, PaCO₂ 35–45 mmHg, HCO₃⁻ 22–26 mmol/L, anion gap (Na − Cl − HCO₃) ≈ 8–12 (albumin-dependent).</p></div>
+<h2>Choose a case</h2>
+<div class="cases" id="cl"></div>
+</section>
+
+<section id="play" class="hide">
+<div class="card"><h2 id="ct"></h2><p id="ci"></p>
+<svg id="gauge" viewBox="0 0 400 70" role="img" aria-label="pH gauge"></svg>
+<div class="grid" id="abg"></div>
+<div class="grid" id="vit" style="margin-top:8px"></div></div>
+<div class="card"><h3 id="sq"></h3><div class="opts" id="op"></div><div id="fb"></div>
+<button class="p hide" id="nx" style="margin-top:10px">Next</button></div>
+</section>
+
+<section id="deb" class="card hide">
+<h2>Final debrief</h2><p id="fs" style="font-weight:700"></p>
+<ul>
+<li><b>Systematic approach:</b> pH → primary disorder (PaCO₂ vs HCO₃⁻) → check compensation → anion gap (correct for albumin) → delta ratio → fit with the clinical picture.</li>
+<li><b>Winter's formula:</b> expected PaCO₂ = 1.5 × HCO₃⁻ + 8 (±2). Higher means added respiratory acidosis; lower means added respiratory alkalosis.</li>
+<li><b>Respiratory acidosis:</b> HCO₃⁻ rises ~1 per 10 mmHg PaCO₂ rise acutely and ~3.5–4 per 10 mmHg chronically. Values between suggest acute-on-chronic disease.</li>
+<li><b>DKA:</b> check K⁺ before insulin. Use fixed-rate insulin 0.1 U/kg/h, add dextrose when glucose is below 14 mmol/L, and avoid routine bicarbonate. Expect hyperchloraemic acidosis during recovery.</li>
+<li><b>COPD:</b> target SpO₂ 88–92%. Start NIV if pH is below 7.35 with hypercapnia persisting after optimal medical therapy.</li>
+<li><b>Salicylate poisoning:</b> mixed HAGMA and respiratory alkalosis. Give bicarbonate and potassium, consider early dialysis, and avoid intubation unless essential. If you must intubate, match the high minute ventilation.</li>
+<li><b>Metabolic alkalosis:</b> urine Cl⁻ below 20 mmol/L suggests a chloride-responsive cause. Replace volume, Cl⁻, K⁺ and Mg²⁺ and treat the cause.</li>
+</ul>
+<button class="p" id="rs2">Restart simulation</button></section>
+</main>
+<footer>Educational use only, not a substitute for clinical judgement. · Critical Care Academy</footer>
+<script>
+const $=i=>document.getElementById(i);
+const C=[
+{t:"Case 1 – Young woman, vomiting and breathless",s:"Acid–base · DKA",
+i:"24-year-old woman with type 1 diabetes (70 kg), 2 days of vomiting after missing insulin. Deep, rapid breathing.",
+st:[
+{v:{pH:7.22,c:20,h:8,x:[["Na",134],["K",3.1],["Cl",98],["Glucose","32 mmol/L"],["Ketones","5.2 mmol/L"]],hr:122,bp:"98/60",rr:32,sp:"98%"},
+q:"What is the acid–base disorder?",
+o:[["High anion gap metabolic acidosis with appropriate respiratory compensation","AG = 134 − 98 − 8 = 28. Winter's: 1.5×8+8 = 20 ±2, matching the measured PaCO₂ of 20. Delta ratio ≈ (28−12)/(24−8) = 1, so it is a pure HAGMA."],["Mixed metabolic and respiratory acidosis","PaCO₂ is not above the Winter's range, so there is no added respiratory acidosis."],["Primary respiratory alkalosis","The pH is acidaemic and HCO₃⁻ is very low, so the primary process is metabolic."],["HAGMA with concomitant respiratory alkalosis","PaCO₂ is within the expected 18–22 range, so there is no extra respiratory alkalosis."]],c:0},
+{v:{pH:7.22,c:20,h:8,x:[["Na",134],["K",3.1],["Cl",98],["Glucose","32 mmol/L"],["AG",28]],hr:122,bp:"98/60",rr:32,sp:"98%"},
+q:"Severe DKA with K⁺ 3.1 mmol/L. What is the best next step?",
+o:[["Start insulin 0.1 U/kg/h immediately","Insulin drives K⁺ into cells and can precipitate dangerous hypokalaemia and arrhythmia."],["Balanced crystalloid resuscitation and IV potassium replacement; delay insulin until K⁺ is corrected","Correct. Guidelines (ADA/JBDS) advise replacing K⁺ first when it is low (ADA: below 3.5 mmol/L), with ECG monitoring, then starting insulin."],["Sodium bicarbonate 100 mmol bolus","Routine bicarbonate is not recommended at this pH and it can worsen hypokalaemia."],["Intubate to correct the acidaemia","Intubation removes respiratory compensation and risks catastrophic acidaemia. Avoid it unless essential."]],c:1},
+{v:{pH:7.30,c:29,h:14,x:[["Na",138],["K",4.2],["Cl",112],["Glucose","13 mmol/L"],["Ketones","0.4 mmol/L"],["AG",12]],hr:96,bp:"118/72",rr:20,sp:"99%"},
+q:"Six hours later: ketones are clearing but acidosis persists with a normal AG. Interpret and act.",
+o:[["Treatment failure – double the insulin rate","Ketones are falling and the AG has closed, so this is not treatment failure."],["Hyperchloraemic NAGMA from chloride load, with ketosis resolving. Continue 0.1 U/kg/h insulin, add 10% dextrose as glucose falls below 14 mmol/L, and use balanced fluids","Correct. Winter's 1.5×14+8 = 29, so compensation is appropriate. This is expected and self-limiting. The IV dextrose lets insulin continue until ketones clear."],["Give sodium bicarbonate","This is not indicated and has no outcome benefit."],["Stop insulin as glucose is below 14","Ketosis is not fully resolved. Stopping insulin risks recurrence."]],c:1}]},
+{t:"Case 2 – Drowsy COPD patient on high-flow oxygen",s:"Respiratory acidosis · COPD",
+i:"68-year-old man with severe COPD, wheeze and drowsiness. Ambulance gave 15 L/min via non-rebreathe mask.",
+st:[
+{v:{pH:7.28,c:70,h:32,x:[["PaO₂","160 mmHg"],["GCS",13]],hr:100,bp:"140/80",rr:14,sp:"99%"},
+q:"Interpret the ABG.",
+o:[["Acute respiratory acidosis only","Acute rise would give HCO₃⁻ ≈ 27 (+1 per 10 mmHg). The measured 32 is higher."],["Acute-on-chronic respiratory acidosis","Correct. The expected HCO₃⁻ is ~27 if acute and ~34–35 if chronic (+3.5 per 10). 32 lies between, and the acidaemia indicates an acute component."],["Respiratory acidosis plus primary metabolic alkalosis","The HCO₃⁻ is not higher than expected for fully chronic compensation."],["Fully compensated chronic respiratory acidosis","pH 7.28 is not compensated, so an acute element is present."]],c:1},
+{v:{pH:7.28,c:70,h:32,x:[["PaO₂","160 mmHg"],["GCS",13]],hr:100,bp:"140/80",rr:14,sp:"99%"},
+q:"What is the best oxygen strategy?",
+o:[["Continue 15 L/min non-rebreathe","Hyperoxia worsens hypercapnia through V/Q mismatch and the Haldane effect."],["Titrate to SpO₂ 88–92% with Venturi mask or controlled oxygen, give nebulised bronchodilators and oral steroids (e.g. prednisolone 40 mg), and repeat the ABG","Correct (BTS/GOLD). Start with a Venturi mask (24–28%) and recheck the ABG about 30–60 min after any change."],["Stop all oxygen","Hypoxaemia is dangerous. Titrate oxygen, do not withdraw it."],["Give doxapram first-line","NIV is preferred over doxapram."]],c:1},
+{v:{pH:7.25,c:78,h:33,x:[["PaO₂","62 mmHg"],["GCS",12]],hr:105,bp:"135/80",rr:24,sp:"90%"},
+q:"After 1 h of optimal medical therapy and controlled oxygen: pH 7.25, PaCO₂ 78. What now?",
+o:[["Continue the same treatment and recheck in 6 h","Persistent acidotic hypercapnia needs ventilatory support."],["Start NIV (e.g. IPAP ~10 / EPAP 4–5 cmH₂O, titrate up) in a monitored setting, and recheck the ABG at 1 h","Correct. NIV is indicated when pH is below 7.35 with PaCO₂ above ~49 mmHg persisting after optimal therapy. Set intubation criteria in advance."],["Immediate intubation","NIV should be tried first unless there are contraindications such as arrest or inability to protect the airway."],["IV sodium bicarbonate","Bicarbonate does not treat ventilatory failure and generates more CO₂."]],c:1}]},
+{t:"Case 3 – Teenager with tinnitus and fast breathing",s:"Mixed disorder · Salicylate",
+i:"19-year-old woman (60 kg), unwell after an intentional paracetamol/aspirin overdose. Tinnitus, sweating and vomiting.",
+st:[
+{v:{pH:7.46,c:20,h:14,x:[["Na",140],["K",3.0],["Cl",102],["AG",24]],hr:130,bp:"110/60",rr:34,sp:"99%",tp:"38.2°C"},
+q:"Which interpretation fits best?",
+o:[["Pure respiratory alkalosis","The HCO₃⁻ of 14 and AG of 24 show a metabolic acidosis too."],["Pure HAGMA with appropriate compensation","Winter's expected PaCO₂ is 1.5×14+8 = 29 ±2, but the measured 20 is much lower."],["HAGMA plus primary respiratory alkalosis (mixed)","Correct. The measured PaCO₂ is below the Winter's range, so salicylate stimulates the respiratory centre directly. The near-normal pH is the clue."],["Metabolic alkalosis","The HCO₃⁻ is low, not high."]],c:2},
+{v:{pH:7.46,c:20,h:14,x:[["Na",140],["K",3.0],["Salicylate","markedly elevated"],["AG",24]],hr:130,bp:"110/60",rr:34,sp:"99%",tp:"38.2°C"},
+q:"Salicylate level markedly elevated; K⁺ 3.0. Choose management.",
+o:[["IV sodium bicarbonate (initial bolus ~1–2 mmol/kg, then infusion) with potassium replacement for urinary alkalinisation. Involve toxicology and nephrology early","Correct. Alkalinisation traps salicylate in the plasma and increases urinary excretion (target urine pH 7.5–8). Hypokalaemia prevents effective alkalinisation. Consider activated charcoal if the patient presents early."],["Acetazolamide to alkalinise urine","Acetazolamide causes systemic acidaemia and increases CNS salicylate entry. Avoid it."],["Intubate and ventilate to normal PaCO₂","Normalising PaCO₂ removes the compensation and can precipitate fatal acidaemia."],["Fluids only and observe","Salicylate toxicity needs active elimination."]],c:0},
+{v:{pH:7.20,c:26,h:10,x:[["K",3.6],["GCS",8],["Salicylate","rising"],["Lactate","6.0 mmol/L"]],hr:140,bp:"95/50",rr:36,sp:"92%"},
+q:"She deteriorates: GCS 8, pH 7.20, new hypoxaemia. What next?",
+o:[["Continue bicarbonate alone","Altered mental status and acidaemia are EXTRIP indications for extracorporeal removal."],["Arrange urgent haemodialysis. If intubation cannot be avoided, give bicarbonate first, keep apnoea minimal and set a high minute volume to match pre-intubation PaCO₂","Correct. The aim is to avoid worsening acidaemia, which drives salicylate into the CNS."],["Intubate with a standard setting (RR 12, TV 6 mL/kg)","The resulting rise in PaCO₂ and fall in pH could be catastrophic."],["Give furosemide for diuresis","Forced diuresis does not enhance elimination and risks volume depletion."]],c:1}]},
+{t:"Case 4 – Three days of vomiting",s:"Metabolic alkalosis",
+i:"55-year-old man with gastric outlet obstruction, vomiting for 3 days, dizzy and weak.",
+st:[
+{v:{pH:7.52,c:48,h:38,x:[["Na",134],["K",2.7],["Cl",80],["Urine Cl","<10 mmol/L"]],hr:110,bp:"95/55",rr:10,sp:"96%"},
+q:"Interpret the ABG.",
+o:[["Metabolic alkalosis with appropriate respiratory compensation","Correct. Expected PaCO₂ ≈ 40 + 0.7×(38−24) ≈ 50, so 48 is appropriate. Hypoventilation is limited by hypoxia."],["Metabolic alkalosis with primary respiratory acidosis","The PaCO₂ is not more than expected."],["Primary respiratory acidosis","The pH is alkalaemic, so the primary disorder is metabolic."],["Metabolic alkalosis with respiratory alkalosis","PaCO₂ is raised, not low."]],c:0},
+{v:{pH:7.52,c:48,h:38,x:[["Na",134],["K",2.7],["Cl",80],["Urine Cl","<10 mmol/L"]],hr:110,bp:"95/55",rr:10,sp:"96%"},
+q:"What does a urine chloride below 20 mmol/L suggest?",
+o:[["Chloride-responsive alkalosis (vomiting, remote diuretics, post-hypercapnia)","Correct. Volume and Cl⁻ depletion maintains the alkalosis. Saline responds."],["Primary hyperaldosteronism","This gives urine Cl⁻ above 20 and the patient is hypertensive."],["Bartter or Gitelman syndrome","This gives urine Cl⁻ above 20."],["Current loop diuretic use","Active diuretics cause a high urine Cl⁻."]],c:0},
+{v:{pH:7.52,c:48,h:38,x:[["K",2.7],["Cl",80],["Mg","check"]],hr:110,bp:"95/55",rr:10,sp:"96%"},
+q:"Choose the best treatment.",
+o:[["0.9% saline with potassium chloride (rate-controlled, ECG-monitored), check and replace Mg²⁺, give a PPI and treat the obstruction","Correct. Replacing volume, Cl⁻ and K⁺ lets the kidney excrete bicarbonate. K⁺ correction is essential."],["Acetazolamide first-line","It worsens hypokalaemia and volume depletion in this setting."],["IV hydrochloric acid","It is rarely required and hazardous. Not first-line."],["5% dextrose","It does not replace chloride or the extracellular volume."]],c:0}]}
+];
+let ci=0,si=0,sc=0,done=[],ans=false;
+const max=C.reduce((a,c)=>a+c.st.length*10,0);
+function fl(v,l,h){return v<l?"lo":v>h?"hi":"no"}
+function m(l,v,c){return `<div class="m"><span>${l}</span><b class="${c||""}">${v}</b></div>`}
+function head(){$("sc").textContent=sc;$("mx").textContent=max;$("dn").textContent=done.length}
+function home(){head();$("home").classList.remove("hide");$("play").classList.add("hide");$("deb").classList.add("hide");
+$("cl").innerHTML=C.map((c,i)=>`<button data-i="${i}" ${done.includes(i)?"disabled":""}><b>${done.includes(i)?"✓ ":""}${c.t}</b><small>${c.s}</small></button>`).join("");
+document.querySelectorAll("#cl button").forEach(b=>b.onclick=()=>{ci=+b.dataset.i;si=0;show()});
+if(done.length==C.length){$("home").classList.add("hide");$("deb").classList.remove("hide");$("fs").textContent=`Score: ${sc} / ${max} (${Math.round(100*sc/max)}%). `+(sc>=max*.8?"Excellent interpretation.":sc>=max*.6?"Good. Review the explanations you missed.":"Revisit the compensation rules and repeat.");}}
+function gauge(p){const x=(Math.min(7.8,Math.max(6.8,p))-6.8)*400;const px=x*0.9+20;
+$("gauge").innerHTML=`<rect x="20" y="28" width="360" height="14" rx="7" fill="#e3e9f0"/><rect x="${(7.35-6.8)*360+20}" y="28" width="36" height="14" fill="#0e8c8c"/><polygon points="${px-8},12 ${px+8},12 ${px},28" fill="${p<7.35?"#b3261e":p>7.45?"#0b4fa8":"#1b7f3b"}"/><text x="20" y="60" font-size="11" fill="#42536b">6.8</text><text x="190" y="60" font-size="11" fill="#42536b">Normal 7.35–7.45</text><text x="355" y="60" font-size="11" fill="#42536b">7.8</text><text x="${px}" y="9" font-size="12" font-weight="700" text-anchor="middle" fill="#0b2545">pH ${p.toFixed(2)}</text>`}
+function show(){ans=false;const c=C[ci],s=c.st[si],v=s.v;
+$("home").classList.add("hide");$("play").classList.remove("hide");$("deb").classList.add("hide");
+$("ct").textContent=c.t+` (step ${si+1}/${c.st.length})`;$("ci").textContent=c.i;gauge(v.pH);
+$("abg").innerHTML=m("pH",v.pH.toFixed(2),fl(v.pH,7.35,7.45))+m("PaCO₂ mmHg",v.c,fl(v.c,35,45))+m("HCO₃⁻",v.h,fl(v.h,22,26))+v.x.map(a=>m(a[0],a[1])).join("");
+$("vit").innerHTML=m("HR",v.hr)+m("BP",v.bp)+m("RR",v.rr)+m("SpO₂",v.sp)+(v.tp?m("Temp",v.tp):"");
+$("sq").textContent=s.q;$("fb").innerHTML="";$("nx").classList.add("hide");
+$("op").innerHTML=s.o.map((o,i)=>`<button data-i="${i}">${o[0]}</button>`).join("");
+document.querySelectorAll("#op button").forEach(b=>b.onclick=()=>pick(+b.dataset.i))}
+function pick(i){if(ans)return;ans=true;const s=C[ci].st[si],r=i==s.c;if(r)sc+=10;head();
+document.querySelectorAll("#op button").forEach((b,k)=>{b.disabled=true;if(k==s.c)b.classList.add("ok");else if(k==i)b.classList.add("bad")});
+$("fb").innerHTML=`<div class="fb ${r?"":"w"}"><b>${r?"Correct (+10)":"Not quite (+0)"}</b><br>${s.o[i][1]}${r?"":`<br><br><b>Best answer:</b> ${s.o[s.c][1]}`}</div>`;
+const last=si==C[ci].st.length-1;$("nx").textContent=last?"Finish case":"Next step";$("nx").classList.remove("hide");$("nx").focus()}
+$("nx").onclick=()=>{if(si<C[ci].st.length-1){si++;show()}else{done.push(ci);home();window.scrollTo(0,0)}};
+function reset(){sc=0;done=[];home();window.scrollTo(0,0)}
+$("rs").onclick=reset;$("rs2").onclick=reset;home();
+</script>
+</body>
+</html>
