@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Critical Care Academy – ACLS Cardiac Arrest Simulator</title>
+<style>
+:root{--navy:#0b2545;--teal:#0e7c86;--lt:#e6f4f5;--bg:#f4f7fa;--ok:#14663b;--bad:#a3262a;--warn:#8a5a00}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:var(--bg);color:#12202e;line-height:1.5}
+header{background:linear-gradient(135deg,var(--navy),var(--teal));color:#fff;padding:18px 16px}
+header h1{margin:0;font-size:1.4rem}header p{margin:4px 0 0;opacity:.9;font-size:.95rem}
+main{max-width:920px;margin:0 auto;padding:14px}
+.card{background:#fff;border-radius:10px;box-shadow:0 1px 4px #0002;padding:16px;margin-bottom:14px}
+h2{color:var(--navy);margin-top:0;font-size:1.2rem}
+ul{margin:6px 0;padding-left:20px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:2px solid var(--teal);background:#fff;color:var(--navy);padding:10px 14px;margin:4px 0;text-align:left;width:100%}
+button:hover,button:focus{background:var(--lt);outline:3px solid #0e7c8644}
+button.pri{background:var(--navy);color:#fff;border-color:var(--navy);text-align:center;width:auto;padding:10px 22px}
+button:disabled{opacity:.6;cursor:default}
+.bar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;background:var(--navy);color:#fff;border-radius:10px;padding:10px 16px;margin-bottom:14px;font-weight:600}
+.mon{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;background:#06121f;color:#5df2c3;border-radius:10px;padding:10px;margin-bottom:12px;font-family:monospace}
+.mon div{font-size:.8rem;color:#9fb6c8}.mon b{display:block;font-size:1.25rem;color:#5df2c3}
+svg{width:100%;height:90px;background:#06121f;border-radius:8px;margin-bottom:10px}
+.fb{margin-top:10px;padding:12px;border-radius:8px;border-left:6px solid}
+.fb.g{background:#e5f5ec;border-color:var(--ok)}.fb.b{background:#fbe9e9;border-color:var(--bad)}.fb.p{background:#fff3da;border-color:var(--warn)}
+.tp{font-size:.93rem;margin-top:6px}
+footer{text-align:center;padding:16px;font-size:.85rem;color:#33475b;border-top:1px solid #cdd8e2;margin-top:20px}
+.tag{display:inline-block;background:var(--lt);color:var(--navy);border-radius:12px;padding:2px 10px;font-size:.8rem;margin-right:4px}
+</style>
+</head>
+<body>
+<header><h1>Critical Care Academy · ACLS Cardiac Arrest Simulator</h1><p>For DM Critical Care trainees · Based on AHA ACLS 2020/2023 update &amp; ERC 2021</p></header>
+<main>
+<div class="card" id="intro">
+<h2>Learning objectives</h2>
+<ul>
+<li>Apply the shockable vs non-shockable arrest pathways with correct timing of drugs and shocks.</li>
+<li>Deliver high-quality CPR and early defibrillation; manage the airway without interrupting compressions.</li>
+<li>Identify and treat reversible causes (4H &amp; 4T) and manage post-ROSC care.</li>
+</ul>
+<p>Three cases, each with branching decisions. Correct decisions earn 10 points; suboptimal choices earn fewer or none. Adult doses are shown.</p>
+<button class="pri" onclick="start()">Begin simulation</button>
+</div>
+<div id="game" hidden>
+<div class="bar"><span id="cs"></span><span id="st"></span><span id="sc"></span></div>
+<div class="card"><div id="mon" class="mon"></div><svg id="ecg" viewBox="0 0 400 90" role="img" aria-label="ECG rhythm"></svg><div id="txt"></div><div id="opts"></div><div id="fb"></div><div id="nx"></div></div>
+</div>
+</main>
+<footer>Educational use only, not a substitute for clinical judgement. · Critical Care Academy</footer>
+<script>
+const W={
+vf:"M0 45 L20 30 L30 60 L45 20 L60 70 L75 35 L90 55 L105 25 L120 65 L140 30 L155 60 L170 22 L190 68 L210 35 L225 55 L245 25 L260 65 L280 32 L300 60 L320 28 L340 66 L360 35 L380 55 L400 45",
+vt:"M0 60 L15 20 L30 70 L45 15 L60 75 L75 15 L90 75 L105 15 L120 75 L135 15 L150 75 L165 15 L180 75 L195 15 L210 75 L225 15 L240 75 L255 15 L270 75 L285 15 L300 75 L315 15 L330 75 L345 15 L360 75 L375 15 L400 60",
+asy:"M0 45 L400 45",
+pea:"M0 45 L50 45 L55 40 L60 45 L70 45 L75 20 L80 60 L85 45 L150 45 L155 40 L160 45 L170 45 L175 20 L180 60 L185 45 L260 45 L265 40 L270 45 L280 45 L285 20 L290 60 L295 45 L400 45",
+nsr:"M0 45 L30 45 L35 38 L40 45 L50 45 L55 20 L60 70 L65 45 L85 45 L95 35 L105 45 L150 45 L155 38 L160 45 L170 45 L175 20 L180 70 L185 45 L205 45 L215 35 L225 45 L270 45 L275 38 L280 45 L290 45 L295 20 L300 70 L305 45 L325 45 L335 35 L345 45 L400 45"};
+const C=[
+{n:"Case 1: Witnessed collapse at a railway station",s:[
+{r:"vf",v:["Unresponsive","HR —","BP —","SpO₂ —"],t:"A 58-year-old man collapses, is unresponsive and not breathing normally. No pulse. The AED/defibrillator pads show <b>ventricular fibrillation</b>. CPR is in progress. What next?",o:[
+["Deliver a single shock (biphasic, per manufacturer, typically 200 J) then resume CPR immediately",1,"Correct. VF/pVT: shock as soon as available, then resume compressions at once for 2 minutes without pulse/rhythm check.","Minimise pre- and post-shock pauses (ideally &lt;5 s total). Single-shock strategy is standard in AHA."],
+["Give adrenaline 1 mg IV first, then shock",0,"Defibrillation is the priority in a shockable rhythm; drugs should not delay it.","Adrenaline is given after the 2nd shock in the ERC pathway (after the 1st in non-shockable); AHA: after initial defibrillation attempt fails."],
+["Intubate before shocking",0,"Airway is not a prerequisite for defibrillation and delays the shock.","Time to first shock is the most important modifiable determinant of survival in VF."]]},
+{r:"vf",v:["Unresponsive","HR —","BP —","SpO₂ —"],t:"After 2 min CPR the rhythm check shows <b>persistent VF</b>. You shock again and resume CPR. IV access is established. Which drug now?",o:[
+["Adrenaline 1 mg IV every 3–5 min",1,"Correct. Adrenaline 1 mg IV/IO every 3–5 min (ERC: after 3rd shock in shockable rhythm; AHA: reasonable after initial shocks fail).","Do not interrupt compressions for drug delivery; flush with 20 mL fluid and elevate the limb."],
+["Amiodarone 300 mg now with no adrenaline",0,"Amiodarone is for refractory VF/pVT, after adrenaline; it is not a substitute.","Order: shock → CPR → adrenaline → shock → amiodarone."],
+["Atropine 3 mg",0,"Atropine has no role in cardiac arrest.","Removed from the ACLS arrest algorithm in 2010."]]},
+{r:"vf",v:["Unresponsive","HR —","BP —","SpO₂ —"],t:"VF persists after the 3rd shock. Which antiarrhythmic and dose?",o:[
+["Amiodarone 300 mg IV bolus (then 150 mg for further refractory VF/pVT)",1,"Correct. Lidocaine 1–1.5 mg/kg (then 0.5–0.75 mg/kg) is an acceptable alternative.","Consider reversible causes, refractory VF strategies (e.g., double sequential/vector change) and ECPR where available."],
+["Magnesium 2 g routinely",0,"Magnesium is reserved for torsades de pointes or suspected hypomagnesaemia.","No benefit from routine use in arrest."],
+["Calcium chloride 1 g routinely",0,"Routine calcium is not recommended; give it for hyperkalaemia, hypocalcaemia or CCB toxicity.","Trials show no benefit and possible harm when used empirically."]]},
+{r:"nsr",v:["Responsive","HR 92","BP 104/62","SpO₂ 94%"],t:"After the 4th shock, a pulse returns (ROSC) with organised rhythm. What is the best immediate post-ROSC priority?",o:[
+["12-lead ECG, avoid hyperoxia (SpO₂ 92–98%), MAP ≥65, avoid fever, urgent coronary angiography if STEMI",1,"Correct. Post-cardiac arrest care bundle includes oxygen titration, normocapnia, haemodynamic targets, temperature control and early cath.","Targeted temperature management: prevent fever (≤37.5 °C); use 32–37.5 °C if actively controlling."],
+["Give 100% oxygen for 24 h",0,"Hyperoxia is harmful after ROSC; titrate to SpO₂ 92–98%.","Avoid hypoxaemia and hyperoxaemia; target PaCO₂ 35–45 mmHg."],
+["Prophylactic steroids and antibiotics",0,"There is no evidence supporting these routinely after ROSC.","Treat the underlying cause."]]}]},
+{n:"Case 2: In-hospital arrest, ward patient",s:[
+{r:"asy",v:["Unresponsive","HR 0","BP —","SpO₂ —"],t:"A 72-year-old with sepsis is found pulseless. Monitor shows a flat line in leads. What is your first step?",o:[
+["Confirm asystole: check leads, gain and a second lead, then start CPR and give adrenaline ASAP",1,"Correct. Start CPR, confirm the rhythm, and give adrenaline 1 mg as early as possible in non-shockable rhythms.","Early adrenaline improves ROSC and survival in non-shockable arrest."],
+["Shock at 200 J",0,"Asystole and PEA are non-shockable; shocking is ineffective.","Shock only VF/pVT."],
+["Transcutaneous pacing",0,"Pacing is not effective in asystolic arrest.","Reserve for symptomatic bradycardia."]]},
+{r:"asy",v:["Unresponsive","HR 0","BP —","SpO₂ —"],t:"CPR is under way, adrenaline has been given. Which is the correct approach to rhythm checks and the airway?",o:[
+["Continue 2-minute cycles; place a supraglottic airway or ETT without pausing compressions longer than 10 s; use waveform capnography",1,"Correct. Capnography confirms tube placement and monitors CPR quality (ETCO₂ &lt;10 mmHg suggests poor CPR).","Once an advanced airway is placed, give continuous compressions 100–120/min with 1 breath every 6 s (10/min)."],
+["Stop CPR every minute to check a pulse",0,"Frequent pauses reduce coronary perfusion pressure.","Rhythm checks every 2 min only."],
+["Bag at 30 breaths/min to correct hypoxia",0,"Hyperventilation reduces venous return and coronary perfusion.","Aim for ~10 breaths/min."]]},
+{r:"asy",v:["Unresponsive","HR 0","K⁺ 6.9","pH 7.05"],t:"Rhythm remains asystole. Blood gas shows K⁺ 6.9 mmol/L; the patient has known renal failure missing dialysis. What would you do?",o:[
+["Calcium chloride 1 g IV (10 mL of 10%), insulin 10 units with 25 g glucose, consider sodium bicarbonate",1,"Correct. Hyperkalaemia is a reversible cause (4H): give calcium, insulin-glucose, ± bicarbonate and plan dialysis.","Calcium stabilises the myocardium but does not lower K⁺; continue CPR throughout."],
+["Stop resuscitation because asystole is hopeless",0,"Reversible causes must first be addressed; this is potentially treatable.","Consider termination only after reversible causes are addressed and the clinical picture supports it."],
+["Give amiodarone 300 mg",0,"Amiodarone has no role in asystole.","Treat the cause."]]}]},
+{n:"Case 3: PEA after major surgery",s:[
+{r:"pea",v:["Unresponsive","ECG 90 organised","No pulse","SpO₂ —"],t:"A 65-year-old, day 6 after hip surgery, becomes acutely breathless then arrests. The monitor shows an organised rhythm at 90/min but no pulse. Next?",o:[
+["Start CPR, adrenaline 1 mg IV ASAP, and look for reversible causes (4H &amp; 4T)",1,"Correct. This is PEA. Treat while searching for causes such as PE, tension pneumothorax, tamponade and hypovolaemia.","Point-of-care ultrasound during rhythm checks should not extend pauses beyond 10 s."],
+["Synchronised cardioversion",0,"There is no pulse, and synchronised shocks are for tachycardia with a pulse.","PEA is not shockable."],
+["Wait for a pulse check before starting CPR",0,"Delaying CPR is harmful.","Start compressions immediately when pulseless."]]},
+{r:"pea",v:["Unresponsive","ECG 90","RV dilated on echo","ETCO₂ 12"],t:"Echo during a rhythm check shows a dilated right ventricle, a collapsed LV and no pericardial effusion. Which is the best next action?",o:[
+["Suspect massive pulmonary embolism: give thrombolysis (e.g., alteplase 50 mg IV bolus) and continue CPR for 60–90 min",1,"Correct. Thrombolysis is reasonable in confirmed or suspected PE as the cause of arrest, with prolonged CPR.","Alternatives: ECPR or surgical/catheter embolectomy where available."],
+["Pericardiocentesis",0,"No effusion was seen; this would not help.","Pericardiocentesis is for tamponade."],
+["Needle decompression of the chest",0,"There is no evidence of tension pneumothorax; ultrasound shows RV strain.","Lung sliding and the clinical context guide this decision."]]},
+{r:"pea",v:["Unresponsive","ECG 90","ETCO₂ 14","Time 18 min"],t:"After thrombolysis and ongoing CPR, there is still no ROSC. A rapid-response ECPR team is available. What is the best consideration?",o:[
+["Consider ECPR (VA-ECMO) in selected patients with a potentially reversible cause and high-quality CPR, per local protocol",1,"Correct. ECPR may be considered for selected patients with a reversible cause when available (ELSO guidance).","Selection: witnessed, short low-flow time, age, no major comorbidity; early activation is key."],
+["Stop CPR now",0,"This is a potentially reversible cause with resources available; stopping is premature.","Termination decisions require team consensus."],
+["Repeated bolus of amiodarone",0,"Amiodarone is not indicated in PEA.","Treat the cause."]]}]}
+];
+let ci,si,sc,ans,tot=0;
+const $=i=>document.getElementById(i);
+function start(){$("intro").hidden=true;$("game").hidden=false;ci=0;si=0;sc=0;render()}
+function ecg(r){$("ecg").innerHTML=`<path d="${W[r]}" fill="none" stroke="#5df2c3" stroke-width="2"/>`}
+function render(){const c=C[ci],s=c.s[si];ans=false;
+$("cs").textContent=c.n;$("st").textContent=`Step ${si+1}/${c.s.length}`;$("sc").textContent=`Score: ${sc}`;
+$("mon").innerHTML=s.v.map(x=>`<div>${["State","Rate","BP/Info","SpO₂/Info"][s.v.indexOf(x)]}<b>${x}</b></div>`).join("");
+ecg(s.r);$("txt").innerHTML=`<h2>${c.n}</h2><p>${s.t}</p>`;
+$("opts").innerHTML=s.o.map((o,i)=>`<button onclick="pick(${i})">${o[0]}</button>`).join("");
+$("fb").innerHTML="";$("nx").innerHTML=""}
+function pick(i){if(ans)return;ans=true;const c=C[ci],s=c.s[si],o=s.o[i];
+if(o[1])sc+=10;
+$("sc").textContent=`Score: ${sc}`;
+document.querySelectorAll("#opts button").forEach(b=>b.disabled=true);
+$("fb").innerHTML=`<div class="fb ${o[1]?"g":"b"}"><b>${o[1]?"Correct (+10)":"Not optimal (0)"}</b><br>${o[2]}<div class="tp"><span class="tag">Teaching point</span>${o[3]}</div></div>`;
+if(!o[1]){const k=s.o.find(x=>x[1]);$("fb").innerHTML+=`<div class="fb p"><b>Best answer:</b> ${k[0]}</div>`}
+const last=si==c.s.length-1&&ci==C.length-1;
+$("nx").innerHTML=`<button class="pri" onclick="next()">${last?"Final debrief":"Continue"}</button>`}
+function next(){const c=C[ci];if(si<c.s.length-1)si++;else if(ci<C.length-1){ci++;si=0}else return end();render()}
+function end(){const max=C.reduce((a,c)=>a+c.s.length*10,0),p=Math.round(sc/max*100);
+$("game").innerHTML=`<div class="card"><h2>Final debrief</h2><p><b>Score: ${sc}/${max} (${p}%)</b> — ${p>=80?"Excellent":p>=60?"Good, review missed points":"Review the ACLS algorithm"}</p>
+<ul><li>Shockable (VF/pVT): immediate defibrillation, CPR 2 min, adrenaline 1 mg every 3–5 min, amiodarone 300 mg then 150 mg.</li>
+<li>Non-shockable (asystole/PEA): CPR and adrenaline as early as possible; search and treat reversible causes.</li>
+<li>High-quality CPR: rate 100–120/min, depth 5–6 cm, full recoil, minimise pauses, avoid hyperventilation.</li>
+<li>Use capnography; consider POCUS without prolonging pauses beyond 10 s.</li>
+<li>4H &amp; 4T: hypoxia, hypovolaemia, hyper/hypokalaemia/metabolic, hypothermia; tension pneumothorax, tamponade, toxins, thrombosis.</li>
+<li>Consider ECPR for selected patients; deliver post-ROSC bundle (SpO₂ 92–98%, PaCO₂ 35–45, MAP ≥65, avoid fever, early cath if STEMI).</li></ul>
+<button class="pri" onclick="location.reload()">Restart</button></div>`}
+</script>
+</body>
+</html>
