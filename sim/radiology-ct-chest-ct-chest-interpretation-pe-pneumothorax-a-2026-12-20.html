@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Critical Care Academy: CT Chest Simulation</title>
+<style>
+:root{--n:#0b2545;--t:#13a89e;--l:#eef6f7;--r:#b3261e;--g:#1b7f4b;--a:#8a5a00}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,Segoe UI,Arial,sans-serif;background:var(--l);color:#12202e}
+header{background:var(--n);color:#fff;padding:16px 20px;border-bottom:4px solid var(--t)}
+header h1{margin:0;font-size:1.35rem}header p{margin:2px 0 0;color:#bfe9e5;font-size:.9rem}
+main{max-width:920px;margin:0 auto;padding:14px}
+.card{background:#fff;border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:0 1px 4px #0b254522}
+h2{color:var(--n);margin:.2em 0 .5em;font-size:1.15rem}
+ul{padding-left:20px;margin:.3em 0}
+button{font:inherit;cursor:pointer;border:2px solid var(--n);background:#fff;color:var(--n);border-radius:8px;padding:10px 14px;text-align:left;margin:4px 0;width:100%}
+button:hover,button:focus-visible{background:var(--n);color:#fff;outline:3px solid var(--t)}
+button:disabled{opacity:.6;cursor:default;background:#fff;color:#333}
+.pri{background:var(--t);border-color:var(--t);color:#042;width:auto;font-weight:700;text-align:center}
+.bar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-weight:600;color:var(--n)}
+.vit{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:6px;margin:8px 0}
+.vit div{background:var(--n);color:#fff;border-radius:6px;padding:6px;text-align:center;font-size:.8rem}
+.vit b{display:block;font-size:1.1rem;color:#7ff0e6}.vit .bad b{color:#ffb4ab}
+.fb{border-left:5px solid;padding:8px 12px;margin-top:8px;border-radius:4px;background:#f6f6f6}
+.ok{border-color:var(--g)}.no{border-color:var(--r)}.part{border-color:var(--a)}
+.ct{display:block;margin:8px auto;max-width:360px;width:100%;border-radius:8px;background:#000}
+.cap{text-align:center;font-size:.8rem;color:#456}
+footer{text-align:center;padding:14px;font-size:.85rem;background:var(--n);color:#fff}
+</style></head><body>
+<header><h1>Critical Care Academy · CT Chest Interpretation Simulator</h1><p>DM Critical Care · PE, pneumothorax, ARDS and effusion</p></header>
+<main>
+<div class="card" id="intro">
+<h2>Learning objectives</h2>
+<ul><li>Recognise CT signs of PE, including right heart strain, and choose safe management.</li>
+<li>Identify tension physiology and occult pneumothorax in ventilated patients.</li>
+<li>Describe ARDS CT patterns and apply lung-protective strategies.</li>
+<li>Characterise pleural effusion and empyema and choose drainage appropriately.</li></ul>
+<p>Images are schematic axial CT drawings (lung window unless stated); the right of the patient is on the left of the image. Each decision scores up to 10 points.</p>
+<button class="pri" onclick="start()">Begin simulation</button></div>
+<div id="game" hidden></div>
+</main>
+<footer>Educational use only, not a substitute for clinical judgement.</footer>
+<script>
+const $=id=>document.getElementById(id);
+// SVG builders: body outline + lungs
+const base=(inner,bg)=>`<svg class="ct" viewBox="0 0 200 160" role="img" aria-label="Schematic axial CT chest"><rect width="200" height="160" fill="#000"/><ellipse cx="100" cy="80" rx="90" ry="68" fill="#555" stroke="#aaa"/>${inner}<ellipse cx="100" cy="88" rx="17" ry="20" fill="#ddd"/><rect x="92" y="128" width="16" height="18" rx="4" fill="#ddd"/><circle cx="100" cy="60" r="5" fill="#eee"/></svg>`;
+const lungs=(l,r)=>`<path d="M96 25C60 20 25 40 22 85c-2 30 20 50 50 45 20-4 24-30 24-50z" fill="${l||'#111'}"/><path d="M104 25c36-5 71 15 74 60 2 30-20 50-50 45-20-4-24-30-24-50z" fill="${r||'#111'}"/>`;
+const IMG={
+pe:base(lungs()+`<ellipse cx="82" cy="62" rx="10" ry="7" fill="#eee"/><ellipse cx="82" cy="62" rx="5" ry="3" fill="#555"/><ellipse cx="124" cy="62" rx="9" ry="7" fill="#eee"/><text x="8" y="12" fill="#7ff" font-size="8">Filling defect R PA</text>`),
+pe2:base(lungs()+`<ellipse cx="82" cy="85" rx="24" ry="22" fill="#d8d8d8"/><ellipse cx="116" cy="95" rx="12" ry="14" fill="#aaa"/><text x="8" y="12" fill="#7ff" font-size="8">RV &gt; LV, septal bowing</text>`),
+ptx:base(lungs('#111','#111')+`<path d="M104 25c36-5 71 15 74 60 2 30-20 50-50 45-6-1-10-5-13-10 25 0 35-20 35-45 0-20-15-35-46-50z" fill="#000"/><ellipse cx="135" cy="85" rx="28" ry="30" fill="#777"/><text x="8" y="12" fill="#7ff" font-size="8">Large R pneumothorax, mediastinal shift</text>`),
+ptx2:base(lungs('#222','#222')+`<ellipse cx="70" cy="125" rx="40" ry="6" fill="#000"/><text x="8" y="12" fill="#7ff" font-size="8">Anterior air, no shift</text>`),
+ards:base(lungs('#2b2b2b','#2b2b2b')+`<path d="M30 100c10 30 40 35 62 25V70c-25 20-50 25-62 30zM170 100c-10 30-40 35-62 25V70c25 20 50 25 62 30z" fill="#9a9a9a"/><text x="8" y="12" fill="#7ff" font-size="8">Bilateral ground glass + dependent consolidation</text>`),
+eff:base(lungs()+`<path d="M104 130c40 5 70-20 73-45 -10 20-35 40-73 35z" fill="#666"/><ellipse cx="140" cy="108" rx="28" ry="16" fill="#777"/><text x="8" y="12" fill="#7ff" font-size="8">Mediastinal window: R effusion</text>`),
+emp:base(lungs()+`<path d="M170 60c8 25 4 50-20 65-10 5-30 8-46 5 30-15 55-35 66-70z" fill="#888"/><path d="M165 65c5 22 2 40-18 55" stroke="#eee" stroke-width="3" fill="none"/><text x="8" y="12" fill="#7ff" font-size="8">Loculated R effusion, split pleura sign</text>`)};
+const C=[
+{t:"Case 1: Sudden dyspnoea after surgery",s:[
+{v:{HR:"128",BP:"88/50",SpO₂:"88% RA",RR:"32",Lactate:"3.8"},img:"pe",tx:"58 M, day 5 after hip arthroplasty. Sudden breathlessness and syncope. CT pulmonary angiogram shows the finding below. What is the key interpretation?",
+o:[["Acute PE with a saddle or central filling defect; need to check RV strain on the same scan",10,"Correct. Central filling defects with hypotension suggest high-risk PE. Assess RV:LV ratio, septal bowing and contrast reflux into IVC."],["Artefact from contrast bolus timing; repeat in 24 hours",0,"Dangerous delay. A filling defect with shock is PE until proven otherwise."],["Pulmonary oedema; start diuretics",0,"Diuretics reduce preload and may worsen RV failure."]]},
+{v:{HR:"134",BP:"82/48",SpO₂:"90% O₂",RR:"30",Lactate:"4.5"},img:"pe2",tx:"The scan also shows dilated RV (RV:LV >1) with septal bowing. He remains hypotensive (SBP <90 mmHg). Best next step?",
+o:[["Start unfractionated heparin and give systemic thrombolysis (alteplase 100 mg over 2 h) if no contraindication; start noradrenaline",10,"Correct. High-risk PE: immediate anticoagulation with UFH and reperfusion. Use vasopressors, avoid large fluid boluses. Catheter or surgical embolectomy if lysis contraindicated or fails."],["Give 2 L crystalloid rapidly",0,"Overdistension worsens RV dilation and septal shift."],["Start LMWH and admit to ward",2,"Anticoagulation is right but inadequate; he needs reperfusion therapy."]]}]},
+{t:"Case 2: Ventilated trauma patient deteriorating",s:[
+{v:{HR:"140",BP:"70/40",SpO₂:"84%",RR:"vent 24",Pplat:"Peak P high"},img:"ptx",tx:"32 M, rib fractures, on positive pressure ventilation. Sudden hypotension, desaturation and rising airway pressures. A CT done earlier today for abdominal injury is reviewed and shows the thorax below. Now with this picture clinically, what do you do?",
+o:[["Immediate needle or finger thoracostomy then chest drain; do not wait for repeat imaging",10,"Correct. Tension pneumothorax is a clinical diagnosis; decompress immediately (finger thoracostomy in 4th/5th ICS, anterior to mid-axillary line, preferred in ventilated patients) then insert intercostal drain."],["Send for repeat CT to confirm",0,"Transport of a peri-arrest patient is unsafe."],["Increase PEEP to recruit",0,"Positive pressure worsens tension physiology."]]},
+{v:{HR:"96",BP:"118/70",SpO₂:"96%",RR:"vent 16",Pplat:"22"},img:"ptx2",tx:"After drainage he stabilises. Later CT for the other side shows a small anterior pneumothorax, no shift, on a patient who needs positive pressure ventilation and transfer. What is the best approach?",
+o:[["Insert a chest drain before transfer or continued ventilation, since occult pneumothorax can enlarge under positive pressure",10,"Correct. Small pneumothoraces seen on CT but missed on CXR often need drainage if ventilated or transported by air."],["Observe with no drain",3,"Observation is acceptable only in stable non-ventilated patients with close monitoring."],["Discontinue ventilation",0,"Not feasible."]]}]},
+{t:"Case 3: Hypoxaemia after pneumonia",s:[
+{v:{HR:"112",BP:"108/62",SpO₂:"86% on FiO₂ 0.8",RR:"vent 26","PaO₂/FiO₂":"90"},img:"ards",tx:"45 F, community pneumonia, intubated. CT shows bilateral ground glass opacities with dependent consolidation. Which statement best matches the CT and initial ventilation plan?",
+o:[["ARDS pattern with gravity-dependent consolidation; use 6 mL/kg PBW tidal volume, plateau pressure ≤30 cmH₂O",10,"Correct. Lung-protective ventilation (4–8 mL/kg PBW, Pplat <30) is the foundation of care."],["Cardiogenic oedema; give furosemide and use 10 mL/kg",0,"CT is non-specific, but high tidal volumes cause injury."],["Lobar pneumonia only; ventilate normally",0,"Bilateral involvement meets ARDS imaging criteria."]]},
+{v:{HR:"108",BP:"110/65",SpO₂:"88%",RR:"vent 26","PaO₂/FiO₂":"85"},img:"ards",tx:"P/F remains <150 despite lung-protective ventilation and adequate PEEP. Best next step?",
+o:[["Neuromuscular blockade if dyssynchrony, and prone ventilation for at least 16 h per day",10,"Correct. Proning for P/F <150 improves survival; consider ECMO if refractory despite proning in an experienced centre."],["Reduce PEEP to zero",0,"Derecruitment worsens hypoxaemia."],["Routine high-dose steroids for all ARDS",2,"Evidence is evolving; dexamethasone has data in moderate to severe ARDS, but proning is the priority here."]]}]},
+{t:"Case 4: Effusion in sepsis",s:[
+{v:{HR:"110",BP:"112/68",SpO₂:"92%",RR:"26",Temp:"38.9 °C"},img:"eff",tx:"60 M with pneumonia, persistent fever and a right effusion on CT. How do you proceed?",
+o:[["Ultrasound-guided diagnostic thoracentesis: pH, glucose, LDH, protein, Gram stain, culture",10,"Correct. Pleural fluid pH <7.2, glucose <3.4 mmol/L or pus indicates complicated effusion needing drainage."],["Ignore; it will resolve with antibiotics",1,"Infected effusions need sampling."],["Blind large-bore drain without imaging",0,"Use ultrasound guidance to reduce complications."]]},
+{v:{HR:"112",BP:"108/64",SpO₂:"91%",RR:"26",Temp:"39 °C"},img:"emp",tx:"Fluid is turbid, pH 6.9. CT now shows loculation with split pleura sign. What next?",
+o:[["Chest drain (small-bore acceptable) with antibiotics; consider intrapleural tPA plus DNase if poorly draining; early surgical referral if failure",10,"Correct. This is empyema. Drain promptly and refer early for VATS if there is no improvement."],["Repeat aspiration daily only",2,"Inadequate for loculated empyema."],["Diuretics",0,"Not indicated."]]}]}
+];
+let ci,si,sc,done;
+function start(){ci=0;si=0;sc=0;$("intro").hidden=true;$("game").hidden=false;show()}
+function show(){const c=C[ci],s=c.s[si];done=false;
+$("game").innerHTML=`<div class="card"><div class="bar"><span>${c.t} (step ${si+1}/${c.s.length})</span><span>Score: ${sc}/${tot()}</span></div>
+<div class="vit">${Object.entries(s.v).map(([k,v])=>`<div class="${/^(88|84|86|90|82|70|3\.8|4\.5)/.test(v)?'bad':''}">${k}<b>${v}</b></div>`).join("")}</div>
+${IMG[s.img]}<div class="cap">Schematic CT image</div><p>${s.tx}</p>
+<div id="o">${s.o.map((o,i)=>`<button onclick="pick(${i})">${o[0]}</button>`).join("")}</div><div id="f"></div></div>`}
+function tot(){let t=0;for(let i=0;i<=ci;i++)for(let j=0;j<C[i].s.length;j++)if(i<ci||j<si||(i==ci&&j==si&&done))t+=10;return t}
+function pick(i){if(done)return;done=true;const s=C[ci].s[si],o=s.o[i];sc+=o[1];
+document.querySelectorAll("#o button").forEach((b,j)=>{b.disabled=true;if(s.o[j][1]==10)b.style.borderColor="#1b7f4b"});
+const k=o[1]==10?"ok":o[1]>0?"part":"no";
+const last=ci==C.length-1&&si==C[ci].s.length-1;
+$("f").innerHTML=`<div class="fb ${k}"><b>${o[1]==10?"Correct":o[1]>0?"Partly correct":"Incorrect"} (+${o[1]})</b><br>${o[2]}</div><button class="pri" onclick="next()">${last?"Finish and debrief":"Continue"}</button>`}
+function next(){if(++si>=C[ci].s.length){ci++;si=0}if(ci>=C.length)return end();show()}
+function end(){const m=C.reduce((a,c)=>a+c.s.length*10,0),p=Math.round(sc/m*100);
+$("game").innerHTML=`<div class="card"><h2>Final debrief</h2><p><b>Score: ${sc}/${m} (${p}%)</b> — ${p>=85?"Excellent":p>=60?"Good, review missed points":"Needs revision"}</p>
+<ul><li><b>PE:</b> CTPA filling defects plus RV:LV >1, septal bowing and IVC reflux indicate strain. High-risk PE (shock): UFH and reperfusion; avoid fluid overload.</li>
+<li><b>Pneumothorax:</b> tension is a clinical diagnosis requiring immediate decompression. Occult pneumothorax on CT in ventilated patients usually merits a drain.</li>
+<li><b>ARDS:</b> bilateral opacities, dependent consolidation. Use low tidal volume, Pplat ≤30, adequate PEEP, prone ≥16 h if P/F <150, and consider ECMO if refractory.</li>
+<li><b>Effusion:</b> ultrasound-guided sampling. pH <7.2, pus or loculation requires drainage; consider intrapleural tPA/DNase and early surgical referral.</li>
+<li>Always correlate imaging with the clinical picture; do not delay life-saving treatment for imaging.</li></ul>
+<button class="pri" onclick="start()">Restart</button></div>`}
+</script></body></html>
