@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Difficult Airway &amp; RSI Decision Simulator - Critical Care Academy</title>
+<style>
+:root{--navy:#0b2545;--navy2:#13315c;--teal:#0e7c86;--teal2:#13a89e;--bg:#eef4f7;--ink:#14213d;--good:#0b7a4b;--warn:#8a5a00;--bad:#b00020}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+header{background:linear-gradient(120deg,var(--navy),var(--navy2) 60%,var(--teal));color:#fff;padding:18px 16px}
+header .in,main,footer .in{max-width:980px;margin:0 auto}
+header small{letter-spacing:.12em;text-transform:uppercase;color:#bfeee9;font-weight:600}
+h1{margin:4px 0 0;font-size:1.55rem}
+h2{color:var(--navy);margin:.2em 0 .4em}
+main{padding:14px 14px 30px}
+.card{background:#fff;border-radius:12px;box-shadow:0 1px 4px rgba(11,37,69,.15);padding:16px;margin-bottom:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--navy);color:#fff;border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.pill{background:var(--teal);color:#fff;border-radius:99px;padding:3px 12px;font-weight:600;font-size:.9rem}
+.prog{display:flex;gap:6px}.prog span{width:26px;height:8px;border-radius:4px;background:#5a7396}.prog .d{background:var(--teal2)}.prog .c{background:#fff}
+button{font:inherit;cursor:pointer}
+.opt{display:block;width:100%;text-align:left;background:#fff;border:2px solid #b7c9d6;border-radius:10px;padding:11px 13px;margin:8px 0;color:var(--ink)}
+.opt:hover:not(:disabled),.opt:focus-visible{border-color:var(--teal);background:#e8f6f6;outline:none}
+.opt:disabled{cursor:default;opacity:.75}
+.opt.sel{opacity:1;border-width:3px}
+.opt.p3{border-color:var(--good);background:#e5f5ed}.opt.p2,.opt.p1{border-color:var(--warn);background:#fff6e0}.opt.p0{border-color:var(--bad);background:#fde8ec}
+.btn{background:var(--teal);color:#fff;border:0;border-radius:8px;padding:10px 20px;font-weight:700}
+.btn:hover{background:var(--navy)}
+.fb{border-left:5px solid var(--teal);background:#f1f8f9;padding:10px 12px;border-radius:6px;margin:10px 0}
+.fb.g{border-color:var(--good)}.fb.w{border-color:var(--warn)}.fb.b{border-color:var(--bad)}
+.tp{font-size:.95rem;background:#e8eef7;border-radius:6px;padding:8px 12px;margin:8px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}h1{font-size:1.25rem}}
+.mon{background:#05101c;border-radius:10px;padding:8px}
+.mon svg{width:100%;height:auto;display:block}
+.ecg{stroke-dasharray:420;animation:sweep 2.2s linear infinite}
+@keyframes sweep{from{stroke-dashoffset:420}to{stroke-dashoffset:-420}}
+@media(prefers-reduced-motion:reduce){.ecg{animation:none}}
+ul{padding-left:20px}li{margin:3px 0}
+footer{background:var(--navy);color:#e6f1f5;text-align:center;padding:14px;font-size:.9rem}
+.big{font-size:2.2rem;font-weight:800;color:var(--teal)}
+</style>
+</head>
+<body>
+<header><div class="in"><small>Critical Care Academy · Airway</small><h1>Difficult Airway &amp; Rapid Sequence Intubation Decision Simulator</h1></div></header>
+<main id="app" aria-live="polite"></main>
+<footer><div class="in"><strong>Educational use only, not a substitute for clinical judgement.</strong> Based on DAS 2015/2020 guidance, the Vortex approach and general critical care practice. Check local protocols and drug formularies.</div></footer>
+<script>
+const C=[
+{name:"Septic shock, hypoxaemic",pt:"58 M, 80 kg. Severe pneumonia with septic shock. Tiring, GCS 11, on non-rebreather 15 L/min. Noradrenaline 0.1 mcg/kg/min running. Lactate 5 mmol/L.",
+ v:{hr:128,sbp:82,dbp:48,spo2:86,rr:34},
+ s:[
+ {t:"The team wants to intubate for worsening work of breathing and exhaustion. What is your approach to the peri-intubation period?",o:[
+  {l:"Induce now with propofol 2 mg/kg and suxamethonium; time is critical.",p:0,n:3,f:"Standard-dose propofol in shock with high vasopressor need is a classic cause of peri-intubation arrest. Hypoxia and positive pressure ventilation add to the risk.",v:{sbp:52,dbp:28,hr:140,spo2:78}},
+  {l:"Optimise first: checklist and plan A/B/C/D, head-up 20-30°, preoxygenate with NIV or HFNO (60 L/min or more) for at least 3 min, fluid bolus if fluid-responsive, vasopressor running (consider increasing), reduced-dose induction agent.",p:3,n:1,f:"Resuscitate before you intubate. Preoxygenation, haemodynamic optimisation and a prepared team reduce peri-intubation hypoxia and cardiovascular collapse.",v:{spo2:94,sbp:96,dbp:55,hr:118,rr:28}},
+  {l:"Delay: keep on the non-rebreather and reassess in an hour.",p:0,n:1,f:"The patient is tiring and hypoxic. Delay risks an emergency crash intubation in a worse physiological state.",v:{spo2:82,hr:135,rr:38}}],
+  tp:"The sickest patients are intubated in a physiologically optimised state. 'Resuscitate, then intubate'."},
+ {t:"Choose the induction and paralytic regimen.",o:[
+  {l:"Ketamine 1 mg/kg (about 80 mg) IV with rocuronium 1.2 mg/kg (about 100 mg) IV.",p:3,n:2,f:"A reduced-dose haemodynamically stable agent plus high-dose rocuronium (1.2 mg/kg) gives good intubating conditions. Sugammadex is available for rescue.",v:{sbp:92,dbp:52}},
+  {l:"Etomidate 0.3 mg/kg with rocuronium 1.2 mg/kg.",p:2,n:2,f:"Acceptable and haemodynamically stable. Single-dose adrenal suppression is debated in sepsis, so ketamine is often preferred.",v:{sbp:90,dbp:52}},
+  {l:"Propofol 2 mg/kg with suxamethonium 1.5 mg/kg.",p:0,n:3,f:"Full-dose propofol causes vasodilation and myocardial depression in shock. Hypotension and arrest are likely.",v:{sbp:55,dbp:30,hr:140,spo2:80}}],
+  tp:"Induction doses: ketamine 1-2 mg/kg (reduce in shock), etomidate 0.3 mg/kg, rocuronium 1.2 mg/kg, suxamethonium 1-1.5 mg/kg. Shock = lower dose, not 'no drug'."},
+ {t:"Tube passes first time with video laryngoscopy. SpO2 is back to 95%. What next?",o:[
+  {l:"Confirm with continuous waveform capnography, secure the tube, start lung-protective ventilation (Vt about 6 mL/kg PBW, PEEP titrated, plateau pressure under 30 cmH2O), post-intubation sedation/analgesia, chest X-ray.",p:3,n:-1,f:"A sustained waveform capnography trace is the gold standard for confirming tracheal placement. Early sedation prevents awareness while paralysed.",v:{spo2:96,sbp:98,dbp:56,hr:105,rr:20}},
+  {l:"Auscultation is adequate; skip capnography and set Vt 10 mL/kg.",p:0,n:-1,f:"Never rely on auscultation alone, as unrecognised oesophageal intubation is lethal. A large Vt in pneumonia/ARDS risks ventilator-induced lung injury.",v:{spo2:92,sbp:90}}],
+  tp:"No trace = wrong place. Rocuronium lasts 45+ min, so sedate and analgese promptly after intubation."},
+ {t:"RESCUE: post-induction collapse. BP 52/28, HR 140, SpO2 78%.",o:[
+  {l:"Push-dose vasopressor (e.g. adrenaline 10-20 mcg IV boluses), increase noradrenaline, give fluid, secure the airway with oxygenation, look for tension pneumothorax, begin ACLS if pulseless.",p:3,n:2,f:"Treat the cause: vasodilation and reduced venous return. Bridge with a vasopressor while completing intubation.",v:{sbp:90,dbp:50,spo2:90,hr:125}},
+  {l:"Wait for BP to recover spontaneously.",p:0,n:2,f:"Waiting risks cardiac arrest.",v:{sbp:60,spo2:75}}],
+  tp:"Post-intubation hypotension is common. Have a vasopressor drawn up before induction."}]},
+
+{name:"Ludwig's angina (anticipated difficult airway)",pt:"45 M, 90 kg, floor-of-mouth swelling and tender submandibular induration after dental abscess. Drooling, muffled voice, trismus (mouth opening about 1.5 cm), mild inspiratory stridor, prefers to sit up.",
+ v:{hr:112,sbp:138,dbp:82,spo2:94,rr:26},img:"neck",
+ s:[
+ {t:"Anaesthetic and ENT are present. What is the airway strategy?",o:[
+  {l:"Standard RSI with propofol and rocuronium, videolaryngoscope ready.",p:0,n:1,f:"Induction removes airway tone and spontaneous breathing in a patient with distorted anatomy, trismus and a swollen tongue base: high risk of CICO. Neuromuscular blockade does not improve trismus from infection.",v:{spo2:90}},
+  {l:"Awake tracheal intubation (flexible scope) with a double set-up: front-of-neck access kit open and surgeon scrubbed. Consider awake tracheostomy under local if the scope route is not feasible.",p:3,n:1,f:"Per DAS awake intubation guidance, preserve spontaneous ventilation and airway tone when difficulty is predicted. The double set-up lets you proceed to FONA without delay.",v:{spo2:96}},
+  {l:"Inhalational induction with sevoflurane to preserve breathing.",p:1,n:1,f:"This is largely outdated for the adult with a compromised airway. It is slow, loses airway tone, and puts the team at risk.",v:{spo2:92}}],
+  tp:"Predicted difficulty + obstruction + trismus = awake technique or awake front-of-neck access. Plan A, B, C, D should be verbalised."},
+ {t:"Preparation for awake intubation. Choose the best set-up.",o:[
+  {l:"Sit up, HFNO or nasal oxygen, antisialagogue, topical lidocaine (total below 9 mg/kg lean body weight), minimal sedation (remifentanil TCI or dexmedetomidine) keeping the patient cooperative, ultrasound-mark the cricothyroid membrane.",p:3,n:2,f:"Good: topicalisation with a ceiling dose of lidocaine (maximum 9 mg/kg LBW), light sedation, oxygenation throughout, and the neck marked beforehand.",v:{spo2:97,hr:100}},
+  {l:"Midazolam 5 mg and fentanyl 100 mcg so the patient tolerates it, lie him flat.",p:0,n:2,f:"Over-sedation and lying flat can cause complete obstruction. Sedation in awake intubation must never replace topical anaesthesia.",v:{spo2:86,rr:10,hr:90}},
+  {l:"Skip topicalisation; rely on deep sedation.",p:0,n:2,f:"Inadequate local anaesthesia leads to coughing, laryngospasm and a failed attempt.",v:{spo2:88,hr:130}}],
+  tp:"Sedation is an adjunct to, not a substitute for, good topical anaesthesia. Keep verbal contact."},
+ {t:"The scope passes through oedematous cords; the tube is railroaded and cuff inflated. Next step?",o:[
+  {l:"Confirm a sustained capnography trace, and only then induce general anaesthesia and give the paralytic.",p:3,n:-1,f:"Never induce until the tube is confirmed in the trachea. Then secure the airway and plan surgical drainage / ICU care (possible leak test before extubation, later).",v:{spo2:98,hr:92}},
+  {l:"Induce with propofol as soon as the tube is in the glottis, before confirmation.",p:1,n:-1,f:"The tube may be misplaced; confirm with capnography first. Induction before confirmation removes your ability to wake the patient.",v:{spo2:95}}],
+  tp:"Extubation of Ludwig's should only happen with a leak, reduced swelling and a difficult airway extubation plan (DAS extubation guidance)."}]},
+
+{name:"Unanticipated difficult intubation → CICO",pt:"34 M, 140 kg, BMI 42, GCS 6 after a drug overdose. Full stomach risk. Ramped, preoxygenated with HFNO 3 min, propofol and rocuronium 1.2 mg/kg given. S
