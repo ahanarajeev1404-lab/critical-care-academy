@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CT Brain Interpretation Simulation – Critical Care Academy</title>
+<style>
+:root{--n:#0b2545;--t:#0e8c8c;--l:#e8f4f4;--g:#1b7a3d;--r:#b3261e;--a:#8a5a00}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,Segoe UI,Arial,sans-serif;background:#f3f7f9;color:#14202b}
+header{background:var(--n);color:#fff;padding:18px 16px;border-bottom:5px solid var(--t)}
+header h1{margin:0;font-size:1.4rem}header p{margin:4px 0 0;color:#bfe3e3;font-size:.9rem}
+main{max-width:980px;margin:0 auto;padding:14px}
+.card{background:#fff;border:1px solid #d3dee3;border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+h2{color:var(--n);margin:.2em 0 .5em;font-size:1.2rem}h3{color:var(--n);margin:.2em 0}
+button{font:inherit;cursor:pointer}
+.btn{background:var(--t);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:600}
+.btn:hover,.btn:focus{background:#0a6f6f}
+.opt{display:block;width:100%;text-align:left;background:#fff;border:2px solid #b9c9d1;border-radius:8px;padding:10px 12px;margin:8px 0;color:#14202b}
+.opt:hover:not(:disabled){border-color:var(--t);background:var(--l)}
+.opt.p2{border-color:var(--g);background:#e6f5ea}.opt.p1{border-color:var(--a);background:#fff4dc}.opt.p0{border-color:var(--r);background:#fdeceb}
+.grid{display:grid;grid-template-columns:minmax(0,300px) 1fr;gap:16px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+svg{width:100%;height:auto;border-radius:8px;background:#000;display:block}
+.cap{font-size:.78rem;color:#52646f;margin-top:4px}
+.vit{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.vit span{background:var(--n);color:#fff;border-radius:6px;padding:3px 9px;font-size:.85rem}
+.vit b{color:#7fe0e0}
+.fb{border-left:5px solid var(--t);background:var(--l);padding:10px 12px;border-radius:6px;margin-top:10px}
+.bar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;background:var(--n);color:#fff;padding:8px 14px;border-radius:10px;margin-bottom:12px;font-size:.9rem}
+.tag{display:inline-block;background:var(--t);color:#fff;border-radius:12px;padding:1px 10px;font-size:.78rem}
+footer{background:var(--n);color:#e6f3f3;text-align:center;padding:14px;font-size:.88rem;margin-top:20px}
+ul{padding-left:20px}li{margin:3px 0}
+</style></head><body>
+<header><h1>Critical Care Academy · CT Brain Interpretation Simulation</h1><p>Stroke, haemorrhage and herniation – for DM Critical Care trainees</p></header>
+<main id="app"></main>
+<footer>Educational use only, not a substitute for clinical judgement. Images are schematic illustrations; follow local protocols and drug formularies.</footer>
+<script>
+function ct(f){f=f||{};const sh=f.sh||0,h=f.hy?2.3:1;
+let s=`<svg viewBox="0 0 300 260" role="img" aria-label="Schematic axial non-contrast CT brain"><defs><clipPath id="b"><ellipse cx="150" cy="130" rx="94" ry="109"/></clipPath></defs><rect width="300" height="260" fill="#000"/><ellipse cx="150" cy="130" rx="104" ry="119" fill="#8e8e8e" stroke="#f2f2f2" stroke-width="9"/>`;
+if(f.hypo)s+=`<g clip-path="url(#b)"><ellipse cx="${f.hypo=='L'?100:200}" cy="130" rx="52" ry="85" fill="#5d5d5d"/></g>`;
+if(f.ich)s+=`<ellipse cx="${f.ich[0]}" cy="${f.ich[1]}" rx="32" ry="27" fill="#707070"/><ellipse cx="${f.ich[0]}" cy="${f.ich[1]}" rx="20" ry="16" fill="#f4f4f4"/>`;
+if(f.mca)s+=`<ellipse cx="${f.mca[0]}" cy="${f.mca[1]}" rx="13" ry="4" fill="#e8e8e8" transform="rotate(-10 ${f.mca[0]} ${f.mca[1]})"/>`;
+if(f.edh)s+=`<path d="M64 78Q36 130 64 190Q55 130 64 78Z" fill="#f6f6f6"/>`;
+const vc=f.ivh?'#e6e6e6':'#1b1b1b';
+s+=`<g transform="translate(${sh} 0)"><ellipse cx="${150-14*h}" cy="118" rx="${7*h}" ry="24" fill="${vc}" transform="rotate(8 ${150-14*h} 118)"/><ellipse cx="${150+14*h}" cy="118" rx="${7*h}" ry="24" fill="#1b1b1b" transform="rotate(-8 ${150+14*h} 118)"/><rect x="148" y="150" width="4" height="16" fill="#1b1b1b"/></g>`;
+if(sh)s+=`<line x1="150" y1="25" x2="150" y2="235" stroke="#3de0d0" stroke-width="1" stroke-dasharray="4 4"/><text x="154" y="38" fill="#3de0d0" font-size="10">ideal midline</text>`;
+return s+`<text x="8" y="132" fill="#7fe0e0" font-size="14">R</text><text x="282" y="132" fill="#7fe0e0" font-size="14">L</text></svg><div class="cap">Radiological convention: image left = patient's right.</div>`}
+
+const C=[
+{n:"Case 1 – Acute ischaemic stroke",s:[
+{t:"A 68-year-old man develops right-sided weakness and aphasia 90 minutes ago (last seen well). NIHSS 16. Glucose 6.8 mmol/L.",v:["HR 88","BP 182/100","SpO₂ 97%","GCS 14"],c:{mca:[196,122]},
+q:"The CT shows a bright linear density in the left MCA (hyperdense MCA sign). What is your first priority?",
+o:[["Immediate non-contrast CT already done – add CT angiography (head and neck) now, without waiting for creatinine",2,"Correct. Door-to-imaging and door-to-needle times drive outcome. NCCT excludes haemorrhage; CTA identifies large vessel occlusion (LVO) for thrombectomy. Do not delay for renal results."],
+["Wait for MRI before any decision",0,"MRI is useful but delays treatment. 'Time is brain': ~1.9 million neurons are lost per minute in a large vessel stroke."],
+["Give aspirin 300 mg now",0,"Antiplatelets are held until haemorrhage is excluded and, if lysed, for 24 h after thrombolysis."],
+["Reduce BP aggressively to 140/80",0,"Aggressive lowering risks extending the penumbral infarct. Only lower to below 185/110 if lysis is planned."]],
+tp:"Hyperdense MCA sign = acute thrombus. Early ischaemia: loss of grey–white differentiation, insular ribbon sign, sulcal effacement; use ASPECTS."},
+{t:"NCCT: no haemorrhage, ASPECTS 9. CTA: left M1 occlusion. BP now 192/104. Onset 2 h ago. No contraindications to lysis; weight 80 kg.",v:["HR 90","BP 192/104","SpO₂ 97%","NIHSS 16"],c:{mca:[196,122],hypo:"R"},
+q:"What next?",
+o:[["Labetalol 10–20 mg IV to reach below 185/110, give IV thrombolysis (alteplase 0.9 mg/kg, max 90 mg; 10% bolus then rest over 60 min), and go straight to thrombectomy",2,"Correct. Before lysis BP must be below 185/110. Bridging thrombolysis should not delay thrombectomy in eligible patients (tenecteplase 0.25 mg/kg, max 25 mg, is an alternative where available)."],
+["Thrombolyse immediately regardless of BP",0,"Uncontrolled BP above 185/110 is a contraindication, as it raises the risk of symptomatic ICH."],
+["Skip lysis and do thrombectomy only because there is an LVO",1,"Thrombectomy is indicated, but lysis remains recommended if eligible and within the window; do not withhold it just because thrombectomy is planned."],
+["Observe on stroke unit and repeat CT at 24 h",0,"Untreated M1 occlusion has a poor prognosis; reperfusion is time-critical."]],
+tp:"Pre-lysis BP < 185/110; after lysis or thrombectomy keep < 180/105 for 24 h (avoid overshoot and hypotension)."},
+{t:"Forty minutes into the alteplase infusion he vomits, develops a severe headache and becomes drowsy. CT shows new hyperdensity in the left basal ganglia with surrounding oedema.",v:["HR 60","BP 205/110","SpO₂ 95%","GCS 14→10"],c:{hypo:"R",ich:[198,118],sh:6},
+q:"Most appropriate action?",
+o:[["Stop the infusion, secure airway if needed, send FBC/coagulation/fibrinogen, give cryoprecipitate (about 10 units) ± tranexamic acid, lower BP, and involve neurosurgery",2,"Correct. This is symptomatic ICH after thrombolysis (about 2–6%). Stop the drug, reverse fibrinolysis, control BP (approx SBP 140–160 target) and discuss surgery."],
+["Continue infusion – finish the dose and repeat the CT in the morning",0,"Continuing a thrombolytic in haemorrhage is dangerous."],
+["Start aspirin and heparin for stroke extension",0,"Antithrombotics worsen haemorrhage."],
+["Only lower BP and observe",1,"BP control is needed but is not sufficient: the infusion must stop and coagulopathy must be reversed."]],
+tp:"Suspect sICH with any neurological decline, new headache, vomiting or acute BP surge during or after lysis."}]},
+{n:"Case 2 – Spontaneous intracerebral haemorrhage",s:[
+{t:"A 58-year-old man on warfarin for AF collapses with sudden headache and vomiting. GCS 11. INR 3.4.",v:["HR 92","BP 220/118","SpO₂ 96%","GCS 11"],c:{ich:[105,118],ivh:1},
+q:"Interpret the CT.",
+o:[["Acute right basal ganglia ICH with intraventricular extension",2,"Correct. Hyperdense parenchymal blood with a surrounding rim of oedema, and blood layering in the lateral ventricle. Hypertensive deep ICH is typical here, with anticoagulation as a contributor."],
+["Acute right MCA infarct",0,"Infarcts are hypodense early; this lesion is markedly hyperdense."],
+["Subarachnoid haemorrhage only",0,"There is a focal parenchymal bleed; SAH shows blood in the cisterns and sulci."],
+["Normal CT",0,"The haematoma is clearly visible."]],
+tp:"Acute blood is hyperdense (~50–70 HU). Note volume (ABC/2), IVH, hydrocephalus, midline shift and the spot sign on CTA."},
+{t:"Neurology confirms ICH. He is anticoagulated with a rising GCS risk. The hematoma volume is about 30 mL.",v:["HR 92","BP 220/118","INR 3.4","GCS 11"],c:{ich:[105,118],ivh:1},
+q:"Choose the best initial management.",
+o:[["Give 4-factor PCC (dose per local INR/weight protocol) plus vitamin K 10 mg IV, and lower SBP promptly to about 140 mmHg (avoid below 130)",2,"Correct. Urgent warfarin reversal limits haematoma expansion. Intensive BP lowering to 130–150 mmHg is safe; large drops below 130 may be harmful (AHA/ASA 2022)."],
+["FFP alone and wait for INR repeat",1,"FFP is slow and requires large volumes; PCC is preferred."],
+["Platelet transfusion and dexamethasone",0,"Steroids are harmful in ICH; platelets are not indicated for anticoagulant-related bleeding."],
+["Do not treat BP – high pressure maintains cerebral perfusion",0,"In ICH, uncontrolled hypertension promotes haematoma expansion."]],
+tp:"Reverse early (minutes matter). For DOAC-related ICH use andexanet or PCC per local protocol."},
+{t:"Four hours later GCS falls from 11 to 7. Repeat CT shows enlarged lateral ventricles with IVH.",v:["HR 58","BP 150/84","SpO₂ 94%","GCS 7"],c:{ich:[105,118],ivh:1,hy:1},
+q:"Next step?",
+o:[["Protect the airway, head up 30°, urgent neurosurgical review for EVD for obstructive hydrocephalus, and use hyperosmolar therapy if herniation signs appear",2,"Correct. GCS ≤8 with hydrocephalus warrants EVD for CSF diversion plus ICP management. Hyperosmolar therapy is a bridge."],
+["Perform lumbar puncture to drain CSF",0,"Contraindicated: risk of herniation with obstructive hydrocephalus and mass effect."],
+["Give dexamethasone 8 mg",0,"Corticosteroids do not reduce ICP in ICH and increase complications."],
+["Start prophylactic levetiracetam and observe",0,"Prophylactic antiseizure drugs are not recommended, and this misses the deterioration."]],
+tp:"IVH with hydrocephalus and GCS ≤8 → EVD. Never LP when raised ICP / obstructive hydrocephalus is suspected."}]},
+{n:"Case 3 – Traumatic brain injury and herniation",s:[
+{t:"A 24-year-old motorcyclist, initially lucid after a head injury, now deteriorates over 1 hour. Right pupil 5 mm and sluggish, left hemiparesis, irregular breathing.",v:["HR 54","BP 168/90","SpO₂ 93%","GCS 14→9"],c:{edh:1,sh:9},
+q:"Interpret the CT.",
+o:[["Right biconvex (lentiform) extradural haematoma with midline shift and early uncal herniation",2,"Correct. Classic lucid interval; a lentiform collection does not cross sutures. Cushing's response (bradycardia, hypertension, irregular breathing) indicates impending herniation."],
+["Crescentic acute subdural haematoma",0,"Subdural is crescentic and crosses sutures; this lesion is biconvex."],
+["Large MCA infarct",0,"No hypodense territory; the lesion is hyperdense and extra-axial."],
+["Diffuse axonal injury only",0,"DAI gives small petechial haemorrhages with minimal mass effect."]],
+tp:"EDH: biconvex, limited by sutures, often from middle meningeal artery. Neurosurgical emergency."},
+{t:"He needs airway protection for GCS 9 and falling, with an unequal pupil. Stable apart from Cushing's response.",v:["HR 54","BP 168/90","SpO₂ 93%","GCS 9"],c:{edh:1,sh:9},
+q:"Choose the safest approach to intubation.",
+o:[["RSI with manual in-line cervical stabilisation, pre-oxygenation, haemodynamically stable induction (e.g. ketamine 1–2 mg/kg or etomidate 0.3 mg/kg), rocuronium 1.2 mg/kg, avoid hypotension and hypoxia",2,"Correct. Hypotension (SBP <100–110) and hypoxia double mortality in TBI. Ketamine is not contraindicated in raised ICP."],
+["Awake sedated intubation with minimal drugs",0,"Gagging and coughing raise ICP; use a rapid sequence."],
+["Propofol 3 mg/kg without vasopressor ready",0,"Large propofol doses risk hypotension and cerebral hypoperfusion."],
+["Delay intubation until after MRI",0,"Unsafe; securing the airway and moving to the theatre is the priority."]],
+tp:"Secondary brain injury targets: SpO₂ >94%, SBP ≥100–110 mmHg, normocapnia (PaCO₂ 4.5–5.0 kPa), normoglycaemia and normothermia."},
+{t:"Intubated. The right pupil is now 6 mm and fixed. Neurosurgery is available.",v:["HR 50","BP 160/85","EtCO₂ 4.8 kPa","Pupil R fixed"],c:{edh:1,sh:12},
+q:"Best action now?",
+o:[["Head up 30°, 3% saline 150–250 mL bolus (or mannitol 0.25–1 g/kg), brief hyperventilation to PaCO₂ 4.0–4.5 kPa only as a bridge, and emergency craniotomy for evacuation",2,"Correct. Definitive treatment is surgical evacuation without delay; medical measures only buy time."],
+["Sustained hyperventilation to PaCO₂ 3.0 kPa",0,"Profound hypocapnia causes cerebral vasoconstriction and ischaemia."],
+["Wait for ICP bolt and repeat CT in 6 h",0,"Delay with a blown pupil leads to irreversible brainstem injury."],
+["Give dexamethasone 10 mg",0,"Corticosteroids are contraindicated in TBI (CRASH trial)."]],
+tp:"Herniation: hyperosmolar therapy + brief hyperventilation as a bridge, never as a substitute for surgery."}]},
+{n:"Case 4 – Malignant MCA infarction",s:[
+{t:"A 52-year-old woman, day 2 after a large right MCA stroke (not lysed), develops headache, vomiting and falling consciousness.",v:["HR 62","BP 170/90","SpO₂ 96%","GCS 13→9"],c:{hypo:"L",sh:10},
+q:"Interpret the CT.",
+o:[["Large right MCA territory infarct with oedema, sulcal effacement and midline shift",2,"Correct. Hypodensity involving more than 50% of the MCA territory, with mass effect peaking at days 2–5, defines malignant MCA infarction."],
+["Haemorrhagic transformation only",0,"No parenchymal hyperdensity is seen; the main finding is extensive hypodensity."],
+["Chronic infarct",0,"Mass effect and midline shift mean this is acute."],
+["Normal for post-stroke day 2",0,"Midline shift and decline are abnormal."]],
+tp:"Malignant MCA infarction carries ~80% mortality with medical therapy alone."},
+{t:"Midline shift 10 mm. She is deteriorating despite standard care.",v:["HR 58","BP 168/88","Na 138","GCS 9"],c:{hypo:"L",sh:10},
+q:"Choose management.",
+o:[["Head up 30°, avoid hypotonic fluids, osmotherapy as a bridge, and urgent neurosurgical referral for decompressive hemicraniectomy within 48 h (age ≤60)",2,"Correct. Pooled DESTINY/DECIMAL/HAMLET data show hemicraniectomy reduces mortality (NNT ≈ 2 for survival), but survivors often have moderate–severe disability."],
+["High-dose dexamethasone",0,"Steroids do not reduce cytotoxic oedema in stroke and add harm."],
+["Wait until pupils are fixed before referring",0,"Outcome is best when surgery is performed before herniation."],
+["Barbiturate coma",0,"Not a standard approach; it causes hypotension and does not replace surgery."]],
+tp:"Early referral is key: do not wait for clinical herniation."},
+{t:"The family asks about outcome with surgery.",v:["HR 60","BP 160/85","GCS 8","Intubated"],c:{hypo:"L",sh:10},
+q:"How do you counsel?",
+o:[["Explain surgery reduces mortality but many survivors are dependent (mRS 3–4), consider her prior wishes and decide jointly",2,"Correct. This is a preference-sensitive decision that requires honest prognostic communication."],
+["Promise a full recovery with surgery",0,"False reassurance; severe disability is common."],
+["Withhold surgery as she is likely to die anyway",0,"Unilateral decisions without discussion fail the standard of shared decision-making."],
+["Delay discussions until after surgery",1,"Time is limited; discuss before the window closes."]],
+tp:"Shared decisions for life-changing neurosurgery should include goals and the patient's values."}]}
+];
+const F=[];C.forEach((c,ci)=>c.s.forEach((s,si)=>F.push({c,s,ci,si,n:c.s.length})));
+let i=0,sc=0,done=false,log=[];const app=document.getElementById("app");
+const mx=F.length*2;
+function home(){app.innerHTML=`<div class="card"><h2>Learning objectives</h2><ul><li>Recognise early and established CT signs of ischaemic stroke (hyperdense MCA, hypodensity, ASPECTS).</li><li>Differentiate intracerebral, extradural and subdural haemorrhage and plan reversal and BP targets.</li><li>Identify CT signs of raised ICP and herniation (midline shift, hydrocephalus) and act with hyperosmolar therapy and surgery.</li><li>Apply guideline-based decisions for lysis, thrombectomy, EVD and hemicraniectomy.</li></ul><p>${C.length} cases · ${F.length} decisions · maximum ${mx} points.</p><button class="btn" onclick="i=0;sc=0;log=[];show()">Start simulation</button></div>`}
+function show(){const f=F[i];const s=f.s;
+app.innerHTML=`<div class="bar"><span>${f.c.n} · Step ${f.si+1}/${f.n}</span><span>Score: <b>${sc}</b> / ${mx}</span></div>
+<div class="card"><div class="grid"><div>${ct(s.c)}</div><div><span class="tag">Scenario</span><p>${s.t}</p><div class="vit">${s.v.map(x=>{const p=x.split(" ");return`<span><b>${p[0]}</b> ${p.slice(1).join(" ")}</span>`}).join("")}</div><h3>${s.q}</h3><div id="o">${s.o.map((o,k)=>`<button class="opt" onclick="pick(${k})">${o[0]}</button>`).join("")}</div><div id="fb"></div></div></div></div>`;window.scrollTo(0,0)}
+function pick(k){const s=F[i].s,o=s.o[k];sc+=o[1];log.push(o[1]);
+document.querySelectorAll(".opt").forEach((b,j)=>{b.disabled=true;b.classList.add("p"+s.o[j][1])});
+const last=i==F.length-1,best=s.o.find(x=>x[1]==2)[2];
+document.getElementById("fb").innerHTML=`<div class="fb"><b>${o[1]==2?"Best answer (+2)":o[1]==1?"Partly correct (+1)":"Incorrect (+0)"}</b><br>${o[2]}${o[1]<2?`<br><br><b>Preferred:</b> ${best}`:""}<br><br><b>Teaching point:</b> ${s.tp}</div><p><button class="btn" onclick="${last?"debrief()":"i++;show()"}">${last?"See debrief":"Continue"}</button></p>`}
+function debrief(){const p=Math.round(sc/mx*100);
+app.innerHTML=`<div class="card"><h2>Final debrief</h2><p style="font-size:1.3rem"><b>Score: ${sc} / ${mx} (${p}%)</b> – ${p>=85?"Excellent":p>=65?"Good, review missed points":"Needs revision"}</p>
+<h3>Key take-home points</h3><ul>
+<li>Stroke: NCCT + CTA immediately; lyse if eligible (BP <185/110) and proceed to thrombectomy for LVO; any decline after lysis → stop infusion, CT, reverse.</li>
+<li>ICH: reverse anticoagulants rapidly (PCC + vitamin K for warfarin), target SBP about 130–150 mmHg, EVD for obstructive hydrocephalus, no steroids, never LP.</li>
+<li>Herniation: head up, avoid hypotension/hypoxia, hyperosmolar therapy and brief hyperventilation only as a bridge to definitive surgery.</li>
+<li>Extradural haematoma: biconvex, lucid interval, surgical emergency. Malignant MCA infarction: refer early for hemicraniectomy and have honest shared decision-making.</li>
+<li>Always read systematically: blood, cisterns, ventricles, grey–white differentiation, midline, bones.</li></ul>
+<p>Steps scored: ${log.map((x,k)=>`<span class="tag" style="background:${x==2?"#1b7a3d":x?"#8a5a00":"#b3261e"}">${k+1}:${x}</span>`).join(" ")}</p>
+<button class="btn" onclick="i=0;sc=0;log=[];home()">Restart</button></div>`}
+home();
+</script></body></html>
